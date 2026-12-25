@@ -39,8 +39,8 @@
     <img src="assets/branding/icode-workbench.svg" alt="" width="28" valign="middle" />
     <strong>iCode Workbench</strong> — 驾驭 Agent 舰队，判断始终在你手里。
   </a><br/>
-  <sub>面向 Claude Code、Codex、OpenCode 与 40+ CLI Agent 的开源 Agent 开发环境。<br/>
-  每个会话独立 Git worktree、持久终端、Bot、任务队列与原地审查。</sub><br/>
+  <sub>面向 Claude Code、Codex、OpenCode 与 Pi 的开源跨平台 Agent 开发环境。<br/>
+  真实终端、Git worktree、原地审查、本地 / WSL / 远程主机，以及预览版移动端伴随应用。</sub><br/>
   <a href="https://github.com/icodehq/icode-workbench/releases/latest"><strong>下载 Workbench</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/icodehq/icode-workbench/blob/master/README.zh-CN.md#快速开始">快速开始</a> &nbsp;·&nbsp;
   <a href="https://github.com/icodehq/icode-workbench">GitHub</a>

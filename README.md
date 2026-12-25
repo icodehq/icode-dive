@@ -39,8 +39,8 @@
     <img src="assets/branding/icode-workbench.svg" alt="" width="28" valign="middle" />
     <strong>iCode Workbench</strong> — Run a fleet of agents. Keep the judgment.
   </a><br/>
-  <sub>The open-source agent development environment for Claude Code, Codex, OpenCode and 40+ CLI agents.<br/>
-  Isolated Git worktrees, persistent terminals, bots, task queues and in-place review.</sub><br/>
+  <sub>The open-source, cross-platform agent development environment for Claude Code, Codex, OpenCode and Pi.<br/>
+  Real terminals, Git worktrees, in-place review, local/WSL/remote hosts and a preview mobile companion.</sub><br/>
   <a href="https://github.com/icodehq/icode-workbench/releases/latest"><strong>Download Workbench</strong></a> &nbsp;·&nbsp;
   <a href="https://github.com/icodehq/icode-workbench#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="https://github.com/icodehq/icode-workbench">GitHub</a>
