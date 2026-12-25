@@ -32,6 +32,22 @@
   <img alt="版本：v0.5.13" src="https://img.shields.io/badge/version-v0.5.13-08C?style=flat">
 </p>
 
+## 同样来自 iCode：iCode Workbench
+
+<p align="center">
+  <a href="https://github.com/icodehq/icode-workbench">
+    <img src="assets/branding/icode-workbench.svg" alt="" width="28" valign="middle" />
+    <strong>iCode Workbench</strong> — 驾驭 Agent 舰队，判断始终在你手里。
+  </a><br/>
+  <sub>面向 Claude Code、Codex、OpenCode 与 40+ CLI Agent 的开源 Agent 开发环境。<br/>
+  每个会话独立 Git worktree、持久终端、Bot、任务队列与原地审查。</sub><br/>
+  <a href="https://github.com/icodehq/icode-workbench/releases/latest"><strong>下载 Workbench</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/icodehq/icode-workbench/blob/master/README.zh-CN.md#快速开始">快速开始</a> &nbsp;·&nbsp;
+  <a href="https://github.com/icodehq/icode-workbench">GitHub</a>
+</p>
+
+Dive 是语音优先的入口：对屏幕说话，生成带视觉上下文的 grounded prompt，语音确认后交给 coding agent。Workbench 是控制室：运行并管理 Agent 舰队，最终判断始终在你手里。
+
 ## 快速开始
 
 1. **下载并安装**：[Windows、macOS 或 Linux 最新构建](https://github.com/icodehq/icode-dive/releases/latest)。默认未签名，首次启动会提示；按需允许屏幕录制和无障碍权限。
@@ -685,19 +701,6 @@ npm run build
 - 绕过配额、逆向闭源服务或复用私有 OAuth token。
 - 无人值守地执行高风险或不可逆操作。
 - 在可靠性和安全性被证明之前，成为通用“AI 员工”。
-
-<p align="center">
-  <sub><strong>同样来自 iCode</strong></sub><br/>
-  <a href="https://github.com/icodehq/icode-workbench">
-    <img src="assets/branding/icode-workbench.svg" alt="" width="28" valign="middle" />
-    <strong>iCode Workbench</strong> — 驾驭 Agent 舰队，判断始终在你手里。
-  </a><br/>
-  面向 Claude Code、Codex、OpenCode 与 Pi 的开源 Agent 开发环境。<br/>
-  每个会话独立 Git worktree、持久终端、原地审查，支持本地 / WSL / 远程主机，零遥测。<br/>
-  <a href="https://icodehq.vercel.app/workbench/#install"><strong>下载</strong></a> &nbsp;·&nbsp;
-  <a href="https://icodehq.vercel.app/guides/">使用指南</a> &nbsp;·&nbsp;
-  <a href="https://github.com/icodehq/icode-workbench/stargazers">在 GitHub 上 Star</a>
-</p>
 
 ## 许可证
 

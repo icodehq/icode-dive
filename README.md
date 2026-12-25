@@ -32,6 +32,24 @@
   <img alt="Version: v0.5.13" src="https://img.shields.io/badge/version-v0.5.13-08C?style=flat">
 </p>
 
+## Also from iCode: iCode Workbench
+
+<p align="center">
+  <a href="https://github.com/icodehq/icode-workbench">
+    <img src="assets/branding/icode-workbench.svg" alt="" width="28" valign="middle" />
+    <strong>iCode Workbench</strong> — Run a fleet of agents. Keep the judgment.
+  </a><br/>
+  <sub>The open-source agent development environment for Claude Code, Codex, OpenCode and 40+ CLI agents.<br/>
+  Isolated Git worktrees, persistent terminals, bots, task queues and in-place review.</sub><br/>
+  <a href="https://github.com/icodehq/icode-workbench/releases/latest"><strong>Download Workbench</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/icodehq/icode-workbench#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="https://github.com/icodehq/icode-workbench">GitHub</a>
+</p>
+
+Dive is the voice-first front door: speak to your screen, get a grounded prompt with
+captured visuals, approve by voice, and hand off to your coding agent. Workbench is
+the control room where that fleet runs and where you keep the final review.
+
 ## Quick start
 
 1. **Download and install** the latest build for [Windows, macOS or Linux](https://github.com/icodehq/icode-dive/releases/latest). Unsigned builds show a first-launch warning; allow Screen Recording and Accessibility permissions when asked.
@@ -684,19 +702,6 @@ Thanks to everyone who contributed code, docs, reviews, and issue reports.
 - Bypassing quotas, reverse-engineering closed services or reusing private OAuth tokens.
 - Unattended execution of high-risk or irreversible actions.
 - Being a general-purpose "AI employee" before reliability and safety are proven.
-
-<p align="center">
-  <sub><strong>Also from iCode</strong></sub><br/>
-  <a href="https://github.com/icodehq/icode-workbench">
-    <img src="assets/branding/icode-workbench.svg" alt="" width="28" valign="middle" />
-    <strong>iCode Workbench</strong> — Run a fleet of agents. Keep the judgment.
-  </a><br/>
-  The open-source agent development environment for Claude Code, Codex, OpenCode and Pi.<br/>
-  Per-session Git worktrees, persistent terminals, in-place review, local / WSL / remote hosts, no telemetry.<br/>
-  <a href="https://icodehq.vercel.app/workbench/#install"><strong>Download</strong></a> &nbsp;·&nbsp;
-  <a href="https://icodehq.vercel.app/guides/">Guides</a> &nbsp;·&nbsp;
-  <a href="https://github.com/icodehq/icode-workbench/stargazers">Star on GitHub</a>
-</p>
 
 ## License
 
