@@ -92,8 +92,13 @@ func (s *Service) StartAgent(params protocol.AgentStartParams) (protocol.AgentSt
 		return protocol.AgentStartResult{}, &Error{Code: CodeInvalidParams, Message: fmt.Sprintf("unknown planner %q", params.Planner)}
 	}
 	modelID := strings.TrimSpace(params.Model)
-	if modelID == "" && plannerID == "minimax" {
-		modelID = s.cfg.PlannerModel
+	if modelID == "" {
+		switch plannerID {
+		case "minimax":
+			modelID = s.cfg.PlannerModel
+		case "deepseek":
+			modelID = s.cfg.DeepSeekModel
+		}
 	}
 
 	s.sessionMu.Lock()

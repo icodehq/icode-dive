@@ -51,7 +51,7 @@ Dive 是语音优先的入口：对屏幕说话，生成带视觉上下文的 gr
 ## 快速开始
 
 1. **下载并安装**：[Windows、macOS 或 Linux 最新构建](https://github.com/icodehq/icode-dive/releases/latest)。默认未签名，首次启动会提示；按需允许屏幕录制和无障碍权限。
-2. **选择语音模式并连接模型**：首次启动的 Onboarding 会让你选择语音模式并填写对应配置。**Agent 模式（默认）** 使用 MiniMax API key 和 Base URL（中国站 `https://api.minimaxi.com/v1`，国际站 `https://api.minimax.io/v1`），驱动回合制 planner（`MiniMax-M4`）、语音转写（`asr-1.0`）和语音合成；**实时模式（可选）** 使用 Qwen-Omni-Realtime 或 Gemini Live。API key 保存在系统安全存储中，只会传给本地 sidecar。之后可在 设置 → 模型 中切换模式。模型支持与限制见[模型策略](#model-policy)。
+2. **选择提供商并连接模型**：首次启动的 Onboarding 会让你选择语音模式并填写对应配置。**Agent 模式（默认）** 支持用一个提供商预设同时配置回合制 planner、语音转写和语音合成：**MiniMax**（默认：`MiniMax-M4` planner、`asr-1.0` STT、MiniMax TTS；中国站 `https://api.minimaxi.com/v1`，国际站 `https://api.minimax.io/v1`）或 **DeepSeek**（实验性：`deepseek-flash` planner、DeepSeek ASR/TTS，Base URL `https://api.deepseek.com`）。每个预设使用独立的 API key。**实时模式（可选）** 使用 Qwen-Omni-Realtime 或 Gemini Live。API key 保存在系统安全存储中，只会传给本地 sidecar。之后可在 设置 → 模型 中切换模式或预设。模型支持与限制见[模型策略](#model-policy)。
 3. **说出需求**：按 `Ctrl+Shift+Space`（macOS 为 `⌘+Shift+Space`），说话，用语音或目标旁的 Confirm Pill 批准/拒绝。打开 Console 查看可读步骤、原始事件、JSONL 和只读回放。
 
 使用 Claude Code、Codex 或其他 agent？把 [`skills/icode-dive/SKILL.md`](skills/icode-dive/SKILL.md) 指给它获取安装说明。
@@ -86,13 +86,14 @@ API 模型和 Skydive 原生界面之间的差距，正是 Dive 把 harness 当�
 | 角色 | 支持 | 原因 |
 |---|---|---|
 | 语音 Agent（默认） | **MiniMax M4** planner + **MiniMax ASR 1.0** STT + **MiniMax TTS**，按键说话 | 回合制 plan/act/observe 循环，语音输入与语音回复 |
+| 语音 Agent（可选预设） | **DeepSeek Flash** planner + **DeepSeek ASR/TTS**，按键说话 | 实验性的全栈预设，可在 设置 → 模型 中选择；已在 mock desktop 测试中用真实 DeepSeek API 完成端到端验证，尚待我们的任务集评估。使用独立的 DeepSeek key，共享同一套执行核心与策略；不启用 DeepSeek 服务端工具 |
 | 可选实时语音路径 | **Qwen3.8-Omni-Flash-Realtime**（已真实联调）、**Gemini 4 Live**（已接入适配器） | 单会话内低延迟音频、打断、屏幕帧和工具调用 |
-| 规划候选 | Claude Opus 5.5、Claude Sonnet 5.5、Kimi K3.1 Pro | 顶级回合制模型；厂商接入会逐步推进，MiniMax M4 是首个已发布 planner |
+| 规划候选 | Claude Opus 5.5、Claude Sonnet 5.5、Kimi K3.1 Pro | 顶级回合制模型；厂商接入会逐步推进。Kimi 官方 API 不提供 STT/TTS，因此未接入 |
 | Harness | Go sidecar | 活动窗口捕获、无障碍定位、验证、审批、本地 journal |
 
 **我们不宣称“任何模型都能用”。** 弱模型或小模型在真实桌面任务上会失败；只有通过我们自己任务集或同等验证的 planner 模型才会被列为支持。模型排名有日期、依赖平台、多为厂商自报，也不是产品基准——方法和限制见[评估](https://icodehq.github.io/icode-dive/zh/evaluating-realtime-models/)。
 
-**当前版本状态：** 回合制语音 Agent 路径（MiniMax planner/STT/TTS、按键说话、语音审批、Confirm Pill）已实现，并用真实 MiniMax API 完成端到端验证；可选实时路径已实现，并用真实 Qwen-Omni-Realtime 完成联调（Gemini Live 有适配器测试覆盖）。可在 设置 → 模型 → 语音模式 中切换。下一步是接入更多 planner 厂商。
+**当前版本状态：** 回合制语音 Agent 路径（MiniMax planner/STT/TTS、按键说话、语音审批、Confirm Pill）已实现，并用真实 MiniMax API 完成端到端验证；可选实时路径已实现，并用真实 Qwen-Omni-Realtime 完成联调（Gemini Live 有适配器测试覆盖）。可在 设置 → 模型 → 语音模式 中切换。DeepSeek 全栈 Agent 预设（planner + ASR + TTS）已实现，并已在 mock desktop 测试中用真实 DeepSeek API 完成端到端验证；在完成我们的任务集评估前仍为实验性选项，默认仍使用 MiniMax。下一步是接入更多 planner 厂商。
 
 ## 核心特性
 
@@ -115,7 +116,7 @@ API 模型和 Skydive 原生界面之间的差距，正是 Dive 把 harness 当�
 
 **一句话，Dive 搞定。** iCode Dive 是一个开源、语音优先的 computer-use harness：悬浮 Orb、临时状态 caption、按需 Console 工作区、透明目标 Overlay、锚定目标的 Confirm Pill，以及单个 Go sidecar。说一个目标：Dive 转写你的语音，运行回合制 Agent 循环观察活动窗口、调用工具、按策略检查动作、通过 TTS 语音回复，并记录每一步。副作用动作可以要求显式审批、自动执行，或停在 dry-run 计划。你的交互界面默认不会进入模型截图。
 
-**状态：v0.5.13。** 在 设置 → 模型 → 语音模式 中可选择默认的 **Agent** 路径——按键说话 STT（MiniMax `asr-1.0`）→ 回合制 planner（`MiniMax-M4`）与共享工具/策略/审批/验证执行核心 → TTS 播放——或可选的 **Realtime** 路径（Qwen-Omni-Realtime 或 Gemini Live），后者作为独立会话循环保留。Go sidecar 负责桌面 bridge、策略、审批、Confirm Pill、Overlay、本地 journal/历史、coding-agent 编排与 JSON-RPC；Electron 只是薄壳。下载 release 或从源码构建。
+**状态：v0.5.13。** 在 设置 → 模型 → 语音模式 中可选择默认的 **Agent** 路径——按键说话 STT → 带共享工具/策略/审批/验证执行核心的回合制 planner → TTS 播放；默认使用 MiniMax 预设（`MiniMax-M4` + `asr-1.0` + MiniMax TTS），也可选择实验性的 DeepSeek 预设（`deepseek-flash` + DeepSeek ASR/TTS）——或可选的 **Realtime** 路径（Qwen-Omni-Realtime 或 Gemini Live），后者作为独立会话循环保留。Go sidecar 负责桌面 bridge、策略、审批、Confirm Pill、Overlay、本地 journal/历史、coding-agent 编排与 JSON-RPC；Electron 只是薄壳。下载 release 或从源码构建。
 
 **不止是 Skydive 替代品：给 coding agents 用的 Orb。** Dive 看你的屏幕、听你说话，并把“这个”和“那个”对应到 UI。任务落在代码里时，它把模糊口语变成 grounded Prompt，捕获相关视觉上下文——活动窗口、引用的 UI 元素、报错或屏幕状态——把两者摊开给你看，等你语音确认，再把 Prompt 和视觉上下文交给你的 coding agent——Claude Code、Codex、Gemini CLI、Cursor、GitHub Copilot、Windsurf、Cline、Amp、Qwen Code、Goose、OpenCode 或 Pi——在一个结构化 headless session 里执行。一个 Orb。一个 active session。一份本地 journal。<a href="https://icodehq.github.io/icode-dive/zh/preview/dive-orb.html">体验 Orb 原型</a>。
 
@@ -142,13 +143,13 @@ API 模型和 Skydive 原生界面之间的差距，正是 Dive 把 harness 当�
   <sub>你 ↔ Dive Orb ↔ 你的 coding agent。Dive 捕获视觉上下文并随确认后的 Prompt 一起发送；你的 coding agent 保持自己的循环。</sub>
 </p>
 
-- **回合制 Agent 循环 + 语音输入输出。** Dive Bar 录制按键说话音频，MiniMax STT 返回转写，Agent planner（`MiniMax-M4`）通过共享执行核心调用受策略约束的工具，最终回复由 MiniMax TTS 合成。Qwen/Gemini realtime 适配器继续作为独立可选会话循环保留。确定性的 mock realtime provider 让实时路径的开发、测试和打包 smoke 可以离线运行。
+- **回合制 Agent 循环 + 语音输入输出。** Dive Bar 录制按键说话音频，所选提供商的 STT 返回转写，Agent planner（默认 MiniMax `MiniMax-M4`，或 DeepSeek `deepseek-flash`）通过共享执行核心调用受策略约束的工具，最终回复由所选提供商的 TTS 合成。Qwen/Gemini realtime 适配器继续作为独立可选会话循环保留。确定性的 mock realtime provider 让实时路径的开发、测试和打包 smoke 可以离线运行。
 - **默认安全。** 只捕获活动窗口。副作用工具经过 dry-run / review / auto 策略、可选审批、操作次数限制、频率限制以及无变化 / 重复调用 / 重复点击循环保护。执行前会做目标区域级新鲜度校验，动作后优先用原始像素验证。运行历史以 JSONL 和画面帧形式保存在本地。
 - **可访问性感知的目标。** 平台提供辅助功能树时，`observe` 会返回编号元素表，动作优先使用 `target.element_id`；sidecar 在执行前重读元素并复校验目标区域，归一化坐标和可选视觉 grounding 作为回退。元素 id 只属于当前观测，敏感值不会返回给模型。
 - **在你视线所在之处审批。** 审批会在目标旁边弹出 Confirm Pill（没有目标坐标时靠近活动窗口中心），带倒计时环、悬停暂停、`Return`/`Esc` 快捷键，并把焦点还给目标窗口。逐显示器 Overlay 会展示 AI 动作层（光标光环、点击/拖拽/滚动/键盘 HUD、审批框和结果标记），Windows、macOS 和 Linux X11/XWayland 上会平滑移动真实光标。
 - **可读、可审计的运行记录。** 结构化事件会聚合成人类可读步骤（`已查看屏幕`、`已点击`、`已输入 "..."`、`已完成 — ...`），包含耗时、输入、结果、原始事件、帧条、Copy log 和 Copy JSONL。历史回放只在渲染层进行，永不执行任何操作。
 - **历史回放。** 已保存的会话可以逐步回放，带帧内目标高亮；回放只在渲染层运行，永不执行工具。
-- **语音优先的 Agent 循环。** 点击右下角 Dive 悬浮球（或按 `Ctrl+Shift+Space`）开始说话；再点一次即可转写并运行 Agent 回合。Dive 工作时点击可打断，右键打开历史记录、设置和退出。语音由 MiniMax `asr-1.0` 转写，最终回复由 MiniMax TTS 播放，审批也可以语音回答。`Esc` 结束会话。
+- **语音优先的 Agent 循环。** 点击右下角 Dive 悬浮球（或按 `Ctrl+Shift+Space`）开始说话；再点一次即可转写并运行 Agent 回合。Dive 工作时点击可打断，右键打开历史记录、设置和退出。语音由所选提供商的 STT 转写（默认 MiniMax `asr-1.0`），最终回复由其 TTS 播放（默认 MiniMax），审批也可以语音回答。`Esc` 结束会话。
 - **The Orb for coding agents。** 一个声音，同时驱动桌面操作和你的 coding agents。Dive 看你的屏幕，把模糊口语变成 grounded Prompt，捕获相关视觉上下文，把两者在发送前摊开给你看，等你语音确认，再把 Prompt 和视觉上下文交给 Claude Code、Codex、Gemini CLI、Cursor、GitHub Copilot、Windsurf、Cline、Amp、Qwen Code、Goose、OpenCode 或 Pi 的结构化 headless session——沿用和桌面操作相同的策略、审批、journal 和回放。
 - **跨平台设计。** 原生桌面 bridge 负责活动窗口捕获、窗口边界、输入和 Per-Monitor DPI 映射。harness、共享执行核心、Agent 循环、工具、策略、语音客户端、实时会话和 RPC 层与平台无关，并在 CI 中于 Linux、Windows 和 macOS 上测试。
 - **Agent-native。** Electron 是纯 UI 壳。所有运行时逻辑都在 NDJSON stdio 之上的 JSON-RPC 2.0 sidecar 后面，因此同一个核心可以被 CLI、测试 harness 或其他客户端驱动。
@@ -319,7 +320,8 @@ Orb-only 循环：没有你的明确确认，任何内容都不会发给 coding 
 ### 语音 Agent 与实时提供商
 
 - **MiniMax M4 planner** — OpenAI 兼容的回合制 planner，支持工具调用、推理历史以及活动窗口截图/无障碍数据。需要配置 MiniMax API key 和 Base URL（中国站 `https://api.minimaxi.com/v1`，国际站 `https://api.minimax.io/v1`）。
-- **MiniMax 语音** — `asr-1.0` 转写 WAV 封装的 16 kHz 按键说话音频；TTS 把最终回复合成为 24 kHz PCM 交给 WebAudio 播放。没有单独配置 STT/TTS key 时会回退到 planner key。
+- **DeepSeek 预设（实验性）** — 使用 OpenAI 兼容的 `deepseek-flash` planner（带思考模式和视觉），以及 DeepSeek ASR（`/v1/tools/asr`）和 TTS（`/v1/tools/tts`，24 kHz PCM）。使用独立的 DeepSeek API key，作为单个 Agent 提供商预设选择；DeepSeek 服务端工具（web search、OCR、fetch）保持关闭，所有工具和策略仍由 harness 负责。
+- **提供商语音** — MiniMax `asr-1.0` / T2A 与 DeepSeek ASR/TTS 负责把 WAV 封装的 16 kHz 按键说话音频转写成文本，并把最终回复合成为 24 kHz PCM 交给 WebAudio 播放。MiniMax 没有单独配置 STT/TTS key 时会回退到 MiniMax planner key；DeepSeek 语音使用 DeepSeek key。
 - **可选实时路径** — **Qwen-Omni-Realtime**（需要 API key 和 workspace 作用域 Workspace ID）和 **Gemini Live**（需要 API key）继续作为独立实时会话循环保留。
 - **Harness 指令与工具** — sidecar 会把共享 harness 提示词、可用工具 schema 和当前策略模式注入每个会话。工具调用仍然经过同一套策略、审批和 journal 路径。
 
@@ -339,7 +341,7 @@ Orb-only 循环：没有你的明确确认，任何内容都不会发给 coding 
 
 ### 语音会话
 
-- **按键说话的 Agent 循环** — 麦克风音频只在录音时通过 AudioWorklet 捕获为 16 kHz 单声道 PCM16，说完后由 MiniMax `asr-1.0` 转写。转写结果运行一个 planner/工具回合；最终回复由 MiniMax TTS 合成并通过 WebAudio 播放。`Interrupt` 和 `Stop` 会立即切断工作或播放。
+- **按键说话的 Agent 循环** — 麦克风音频只在录音时通过 AudioWorklet 捕获为 16 kHz 单声道 PCM16，说完后由所选提供商转写（默认 MiniMax `asr-1.0`，或 DeepSeek ASR）。转写结果运行一个 planner/工具回合；最终回复由所选提供商的 TTS 合成并通过 WebAudio 播放。`Interrupt` 和 `Stop` 会立即切断工作或播放。
 - **键盘开关聆听** — 在任意应用中按 `Ctrl+Shift+Space`（macOS 上为 `⌘+Shift+Space`）即可开启或停止语音会话，不会抢走目标窗口焦点；`Ctrl+Alt+Space` 仍用于显示并聚焦 Dive Bar。
 - **单悬浮球交互** — 点击悬浮球开始会话并录音，再点一次转写并运行；Dive 正在工作时点击可打断。等待审批时，悬浮球会录制简短的批准/拒绝回答。悬停显示提示，右键打开开始/停止聆听、历史记录、设置和退出。可以在设置 → 模型中选择指定麦克风，或保持系统默认。
 - **会话记录** — 转写、工具调用、审批事件和错误都会写入本地运行历史；原始音频默认不保存。
@@ -355,7 +357,7 @@ iCode Dive 没有托管账号服务、分析 SDK 或遥测端点。设置、运�
 
 | 路径 | 时机 | 离开本机的数据 | 去向 |
 |---|---|---|---|
-| **Agent 语音会话** | 语音 Agent 会话进行期间 | 按键说话麦克风音频（STT）；转写文本、活动窗口截图和无障碍数据发给 planner；最终回复文本（TTS） | 你所配置的 MiniMax STT、planner、TTS 端点，受你与 MiniMax 之间的协议约束 |
+| **Agent 语音会话** | 语音 Agent 会话进行期间 | 按键说话麦克风音频（STT）；转写文本、工具结果、活动窗口截图和无障碍数据发给 planner；最终回复文本（TTS） | 所选的 Agent 提供商预设（默认 MiniMax，或 DeepSeek）——三个阶段均使用该预设的端点，受你与该提供商之间的协议约束 |
 | **可选 Realtime 会话** | 实时会话进行期间 | 麦克风音频、可选的活动窗口 JPEG 画面帧、文本/工具结果 | 你所配置的实时模型提供商（Qwen / Gemini），受你与该提供商之间的协议约束 |
 
 - API key 使用操作系统安全存储加密保存（Windows DPAPI、macOS Keychain、Linux OS keyring）。它们永远不会写入 `settings.json`、通过 RPC 返回、回显到 UI 或写入日志；主进程只在启动时把解密后的 key 传递给 sidecar 子进程。
@@ -391,8 +393,8 @@ Electron 是纯 UI 壳。所有运行时逻辑都在一个 Go sidecar 进程中�
 │  voice agent      push-to-talk audio → STT   │
 │                   → agent planner loop →     │
 │                   TTS → WebAudio             │
-│  planner          MiniMax-M4 (turn-based)    │
-│  speech           MiniMax asr-1.0 + TTS      │
+│  planner          MiniMax-M4 / DeepSeek Flash│
+│  speech           MiniMax / DeepSeek STT+TTS │
 │  execution core   tool call → policy →       │
 │                   approve → execute → verify │
 │  optional realtime Qwen-Omni-Realtime,       │
@@ -485,10 +487,12 @@ npm run package -- --platform win --arch x64 --skip-build
 
 在 **Onboarding** 或 **Settings → 模型** 中配置模型：
 
-- **语音模式** — `Agent`（默认，MiniMax 按键说话）或 `Realtime`（Qwen/Gemini 连续语音会话）。切换前请停止当前会话；保存设置会重启 sidecar。
-- **MiniMax API key** — 默认驱动回合制 planner、STT 和 TTS。使用操作系统安全存储加密保存（`secrets.json` 密文），只传递给 sidecar 进程，永不返回给渲染进程或日志。
+- **语音模式** — `Agent`（默认，按键说话）或 `Realtime`（Qwen/Gemini 连续语音会话）。切换前请停止当前会话；保存设置会重启 sidecar。
+- **Agent 提供商预设** — `MiniMax`（默认）或 `DeepSeek`（实验性）。预设同时选择 planner、STT 和 TTS；内部实现保持分离，后续可以增加混合提供商。
+- **提供商 API key** — MiniMax 和 DeepSeek 的 key 分开保存在加密的操作系统安全存储中（`secrets.json` 密文），只传递给 sidecar 进程，永不返回给渲染进程或日志。不会把 MiniMax key 复用于 DeepSeek。
 - **MiniMax Base URL** — 中国站 `https://api.minimaxi.com/v1`，国际站 `https://api.minimax.io/v1`。API key 与区域绑定。
-- **Planner 模型 / TTS 音色** — 默认 `MiniMax-M4` 和 `English_Graceful_Lady`，可在 Settings 调整。
+- **DeepSeek Base URL** — 默认 `https://api.deepseek.com`。DeepSeek planner 模型默认 `deepseek-flash`，TTS 音色默认 `stella`（或 `tide`）。
+- **Planner 模型 / TTS 音色** — MiniMax 默认 `MiniMax-M4` 和 `English_Graceful_Lady`；DeepSeek 默认 `deepseek-flash` 和 `stella`，可在 Settings 调整。
 - **可选实时提供商** — 选择 Qwen-Omni-Realtime 或 Gemini Live（提供商列表来自运行中的 sidecar）。Qwen 需要 `ws-...` Workspace ID 和区域（默认北京，可选新加坡）；Gemini 需要 API key。
 - **选项** — `朗读回复` 控制语音播放；`让模型查看我的屏幕` 控制发送给 planner/实时提供商的活动窗口画面。
 - 全新配置在完成前会显示首次运行 Onboarding；设置 → 关于可重新打开向导。
@@ -525,8 +529,8 @@ assets/         Logo、品牌素材与 README 截图
 <summary><strong>Sidecar 与桌面内部结构</strong></summary>
 
 - `sidecar/internal/agent` — 回合制 Agent 会话：消息、planner 调用、工具调用循环和标准化事件。
-- `sidecar/internal/planner` — planner 接口和 MiniMax M4 OpenAI 兼容客户端。
-- `sidecar/internal/speech` — STT/TTS 接口和 MiniMax `asr-1.0` / T2A 客户端。
+- `sidecar/internal/planner` — planner 接口、共享的 OpenAI 兼容 Chat Completions 映射，以及 MiniMax M4 / DeepSeek Flash 客户端。
+- `sidecar/internal/speech` — STT/TTS 接口、共享 PCM16 WAV 辅助函数、MiniMax `asr-1.0` / T2A 客户端和 DeepSeek ASR/TTS 客户端。
 - `sidecar/internal/execution` — 共享工具执行器：校验、策略、审批、新鲜度、验证和循环保护。
 - `sidecar/internal/session` — 共享事件、状态、用量和错误契约。
 - `sidecar/internal/live` — 可选实时会话管理器、提供商适配器、帧调度器、工具 bridge 适配器、运行记录器和 mock 提供商。
@@ -642,7 +646,7 @@ npm run build
 | 状态 | 跨平台（Windows、Linux、macOS）；提供发行版与源码构建 | macOS 可用 | 30 分钟 macOS 专用应用；需从源码构建 | v0.6.2/v0.6.3 下载 |
 | 平台 | 跨平台：Windows、Linux、macOS 为平等目标；平台中立核心在三端 CI 测试；逐 OS 原生桌面 bridge 与打包 | 发布时为 macOS | macOS 14+；Rust Windows/Linux 客户端基础 | macOS、Windows、Linux |
 | 技术栈 | Electron UI 壳 + Go sidecar（JSON-RPC/NDJSON） | OpenAI 桌面应用 | Python 大脑 + SwiftUI 应用 | Electron + JavaScript |
-| 模型 | MiniMax M4 回合制 planner + MiniMax ASR/TTS 语音路径；可选实时 Qwen3.8-Omni-Flash-Realtime 与 Gemini 4 Live；不宣称“任意模型” | 仅云端 GPT-6.1 Terra | 任意模型（含本地）；通过 Codex CLI 使用 ChatGPT 套餐 | 默认 Gemini Live，支持 ChatGPT/Codex 登录、本地 Ollama |
+| 模型 | MiniMax M4 回合制 planner + MiniMax ASR/TTS 默认，实验性 DeepSeek 全栈预设；可选实时 Qwen3.8-Omni-Flash-Realtime 与 Gemini 4 Live；不宣称“任意模型” | 仅云端 GPT-6.1 Terra | 任意模型（含本地）；通过 Codex CLI 使用 ChatGPT 套餐 | 默认 Gemini Live，支持 ChatGPT/Codex 登录、本地 Ollama |
 | 捕获 | 仅活动窗口；自身 UI 被排除 | 桌面视频 + 音频流 | 全屏；Private 模式绑定单个应用 | 屏幕捕获 |
 | 安全 | dry-run/review/auto、限制、循环保护、Confirm Pill、Esc×2、本地审计 + replay | 停止控制和 Esc×2 | 安全门、模式、不可逆操作确认、Esc×2 | 权限和输入保护 |
 | Orb for coding agents | Agent planner 看屏幕、语音确认带视觉上下文的 grounded Prompt；你的 coding agent 在结构化 headless session 里保持自己的循环。没有 Console、没有 TUI、不用选 harness | 用于屏幕的 computer-use 语音 | 为 Claude Code、Codex、Cursor 提供 MCP server；未发现集成语音循环 | 应用代码中未发现（2026-12-15） |
@@ -652,7 +656,7 @@ npm run build
 
 ## 常见问题
 
-**需要 API key 吗？** 语音 Agent 会话需要：默认使用 **MiniMax**（planner `MiniMax-M4`、STT `asr-1.0` 和 TTS），请填写 API key 和对应区域的 Base URL。可选实时路径连接 **Qwen-Omni-Realtime** 或 **Gemini Live**。API key 保存在系统安全存储中，只传给本地 sidecar；没有托管账号。实时路径的离线开发和测试可使用确定性的 mock provider。
+**需要 API key 吗？** 语音 Agent 会话需要：默认使用 **MiniMax**（planner `MiniMax-M4`、STT `asr-1.0` 和 TTS），请填写 MiniMax key 和对应区域的 Base URL。也可以选择实验性的 **DeepSeek** 预设（planner `deepseek-flash`、DeepSeek ASR/TTS），使用独立的 DeepSeek key。可选实时路径连接 **Qwen-Omni-Realtime** 或 **Gemini Live**。API key 保存在系统安全存储中，只传给本地 sidecar；没有托管账号。实时路径的离线开发和测试可使用确定性的 mock provider。
 
 **为什么不支持任意模型？** 电脑操作仍然受模型能力限制。最强 planner 是回合制模型，而 realtime 语音模型更适合快速对话和执行；弱模型在真实桌面任务上会失败。Dive 用外部基准和自己的任务集来筛选 planner 模型。详见[模型策略](#model-policy)。
 
@@ -664,7 +668,7 @@ npm run build
 
 **Claude Code / Codex / Cursor 能用吗？** 可以：同一套语音循环可以把确认后的 Prompt 和视觉上下文交给 Claude Code、Codex、Gemini CLI、Cursor、GitHub Copilot、Windsurf、Cline、Amp、Qwen Code、Goose、OpenCode 或 Pi，共享策略和日志。
 
-**什么数据会离开电脑？** 仅在会话进行中：Agent 语音路径会把按键说话音频发给配置的 STT 提供商，把转写文本、活动窗口截图/无障碍数据发给 planner 提供商，把最终回复文本发给 TTS 提供商（默认 MiniMax）；可选实时路径会把麦克风音频和开启时的活动窗口画面发给你配置的实时模型提供方（Qwen / Gemini）。sidecar 与 UI 通过 stdio 通信，不开放监听端口；运行记录保存在本地，回放只渲染不执行动作。
+**什么数据会离开电脑？** 仅在会话进行中：Agent 语音路径会把按键说话音频发给配置的 STT 提供商，把转写文本、工具结果、活动窗口截图/无障碍数据发给 planner 提供商，把最终回复文本发给 TTS 提供商——三者都来自所选的 Agent 提供商预设（默认 MiniMax，或 DeepSeek）；可选实时路径会把麦克风音频和开启时的活动窗口画面发给你配置的实时模型提供方（Qwen / Gemini）。sidecar 与 UI 通过 stdio 通信，不开放监听端口；运行记录保存在本地，回放只渲染不执行动作。
 
 **和 Freefall / Opensky / DeskDive 有什么区别？** 它们各有侧重（例如 macOS 优先、轻量二进制、本地/离线模型）。iCode Dive 重点在模型之外的策略与审批、Confirm Pill、本地 JSONL 日志与只读回放，以及一个语音入口调度 12 个 coding agent。见 [iCode Dive 对比](#icode-dive-对比) 和下方带日期的对比页。
 

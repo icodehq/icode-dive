@@ -37,8 +37,9 @@ export function buildSettingsSnapshot(
   settings: AppSettings,
   liveApiKeyConfigured = false,
   plannerApiKeyConfigured = false,
+  deepseekApiKeyConfigured = false,
 ): SettingsSnapshot {
-  return { settings, liveApiKeyConfigured, plannerApiKeyConfigured };
+  return { settings, liveApiKeyConfigured, plannerApiKeyConfigured, deepseekApiKeyConfigured };
 }
 
 export function validateRawSettings(raw: unknown, locale: Locale = 'en'): AppSettings {
@@ -55,6 +56,7 @@ export function buildSidecarArgs(options: {
   env: NodeJS.ProcessEnv;
   dataDir: string;
 }): string[] {
+  const agentProvider = options.settings.agentProvider;
   const args = [
     '--policy',
     options.settings.policy,
@@ -62,6 +64,10 @@ export function buildSidecarArgs(options: {
     options.dataDir,
     '--bridge',
     options.env.ICODE_DIVE_BRIDGE || 'auto',
+    '--agent-provider',
+    agentProvider,
+    '--speech-provider',
+    agentProvider,
     '--enable-mock-provider',
   ];
   const plannerBaseUrl = options.settings.plannerBaseUrl.trim();
@@ -82,6 +88,18 @@ export function buildSidecarArgs(options: {
   const ttsVoice = options.settings.ttsVoice.trim();
   if (ttsVoice) {
     args.push('--tts-voice', ttsVoice);
+  }
+  const deepseekBaseUrl = options.settings.deepseekBaseUrl.trim();
+  if (deepseekBaseUrl) {
+    args.push('--deepseek-base-url', deepseekBaseUrl);
+  }
+  const deepseekModel = options.settings.deepseekModel.trim();
+  if (deepseekModel) {
+    args.push('--deepseek-model', deepseekModel);
+  }
+  const deepseekTtsVoice = options.settings.deepseekTtsVoice.trim();
+  if (deepseekTtsVoice) {
+    args.push('--deepseek-tts-voice', deepseekTtsVoice);
   }
   return args;
 }

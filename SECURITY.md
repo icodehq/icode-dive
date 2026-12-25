@@ -85,14 +85,20 @@ The design is documented in [README.md](README.md#security-and-trust-boundaries)
   Linux. Planner, STT, TTS and optional realtime keys are not written to
   `settings.json`, returned through RPC, rendered back into the UI or written to
   logs; the main process passes them to the local sidecar only through its child
-  environment.
+  environment. MiniMax (`ICODE_DIVE_PLANNER_API_KEY`) and DeepSeek
+  (`ICODE_DIVE_DEEPSEEK_API_KEY`) keys are stored separately; a MiniMax key is
+  never sent to DeepSeek endpoints or reused for DeepSeek.
 - **Model data flows are mode-specific.** In Agent mode, push-to-talk audio goes to
-  the configured STT provider, the transcript plus active-window screenshots and
-  accessibility data goes to the planner provider, and final assistant text goes
-  to the TTS provider. In Realtime mode, microphone audio and optional active-window
-  frames go to the configured realtime provider. Both modes share policy, approvals,
-  verification and journal; the desktop selects one mode per session and the
-  renderer cannot choose arbitrary endpoints.
+  the configured STT provider, the transcript plus tool results, active-window
+  screenshots and accessibility data goes to the planner provider, and final
+  assistant text goes to the TTS provider. The desktop exposes one Agent provider
+  preset: MiniMax (default) or DeepSeek (experimental full-stack preset). DeepSeek
+  server-side tools (web search, OCR, fetch) are not enabled; every tool call still
+  passes through the harness's policy and approval path. DeepSeek is not a realtime
+  provider. In Realtime mode, microphone audio and optional active-window frames go
+  to the configured realtime provider (Qwen or Gemini). Both modes share policy,
+  approvals, verification and journal; the desktop selects one mode and provider
+  preset per session and the renderer cannot choose arbitrary endpoints.
 - **No account, no analytics SDK, no telemetry endpoint.** Run journals, settings and
   frames stay in the local app data directory.
 - **Run folders stay inside the data directory.** Frame paths are validated before

@@ -72,7 +72,7 @@
 
   <div class="verdict">
     <strong>Short answer</strong>
-    <p>iCode Dive sends data only to the model endpoints you configure. In the default <b>Agent mode</b>, push-to-talk audio goes to the configured STT provider (MiniMax <code>asr-1.0</code> by default); the transcript, tool results, accessibility data and active-window screenshots go to the planner provider (MiniMax <code>MiniMax-M4</code> by default); and final assistant text goes to the TTS provider (MiniMax by default). In the optional <b>Realtime mode</b>, microphone audio, optional active-window JPEG frames and tool results go to the configured Qwen-Omni-Realtime or Gemini Live endpoint. There is no account, no analytics SDK and no telemetry endpoint. Local or self-hosted endpoints keep data on your machine. The Orb for coding agents uses the same selected planner/realtime mode to ground rough speech into an exact prompt, asks you to confirm by voice, then hands the work to your coding agent.</p>
+    <p>iCode Dive sends data only to the model endpoints you configure. In the default <b>Agent mode</b>, one provider preset covers all three stages: push-to-talk audio goes to the configured STT provider, the transcript, tool results, accessibility data and active-window screenshots go to the planner provider, and final assistant text goes to the TTS provider. The default preset is <b>MiniMax</b> (<code>asr-1.0</code> STT, <code>MiniMax-M4</code> planner, MiniMax TTS); an experimental <b>DeepSeek</b> preset (<code>deepseek-flash</code> planner + DeepSeek ASR/TTS) uses a separate key and keeps DeepSeek server-side tools disabled. In the optional <b>Realtime mode</b>, microphone audio, optional active-window JPEG frames and tool results go to the configured Qwen-Omni-Realtime or Gemini Live endpoint. There is no account, no analytics SDK and no telemetry endpoint. Local or self-hosted endpoints keep data on your machine. The Orb for coding agents uses the same selected planner/realtime mode to ground rough speech into an exact prompt, asks you to confirm by voice, then hands the work to your coding agent.</p>
   </div>
 
   <div class="note"><b>The Orb for coding agents:</b> the agent planner (or optional realtime model) captures the visuals and turns rough speech into a grounded prompt; you confirm by voice; your coding agent executes in a structured headless session. <a href="../agent-voice/">Explore The Orb →</a></div>
@@ -82,9 +82,9 @@
   <table>
     <thead><tr><th>Path</th><th>When</th><th>What leaves the machine</th><th>Where</th></tr></thead>
     <tbody>
-      <tr><th>Agent mode: speech-to-text</th><td>After a push-to-talk utterance is committed</td><td>Recorded speech audio (WAV-wrapped 16 kHz PCM16)</td><td>The configured STT endpoint — MiniMax <code>asr-1.0</code> by default</td></tr>
-      <tr><th>Agent mode: planner</th><td>During an agent turn</td><td>Transcript, conversation context, tool results, accessibility data and active-window screenshots</td><td>The configured planner endpoint — MiniMax <code>MiniMax-M4</code> by default</td></tr>
-      <tr><th>Agent mode: text-to-speech</th><td>When the assistant has a final reply</td><td>Final assistant text</td><td>The configured TTS endpoint — MiniMax by default</td></tr>
+      <tr><th>Agent mode: speech-to-text</th><td>After a push-to-talk utterance is committed</td><td>Recorded speech audio (WAV-wrapped 16 kHz PCM16)</td><td>The configured STT endpoint — MiniMax <code>asr-1.0</code> by default, or DeepSeek ASR</td></tr>
+      <tr><th>Agent mode: planner</th><td>During an agent turn</td><td>Transcript, conversation context, tool results, accessibility data and active-window screenshots</td><td>The configured planner endpoint — MiniMax <code>MiniMax-M4</code> by default, or DeepSeek <code>deepseek-flash</code></td></tr>
+      <tr><th>Agent mode: text-to-speech</th><td>When the assistant has a final reply</td><td>Final assistant text</td><td>The configured TTS endpoint — MiniMax by default, or DeepSeek TTS</td></tr>
       <tr><th>Realtime mode</th><td>While a realtime session is active</td><td>Microphone audio, optional active-window JPEG frames, text/tool results</td><td>The configured realtime provider — Qwen-Omni-Realtime or Gemini Live</td></tr>
       <tr><th>The Orb for coding agents</th><td>After voice confirmation, when the user sends the final prompt to your coding agent</td><td>The confirmed prompt, attached visual context, and results needed for the call</td><td>The coding agent and its configured model endpoint on your machine</td></tr>
     </tbody>
@@ -94,7 +94,7 @@
   <h2>What stays local</h2>
   <ul>
     <li><b>Settings, run journals and frames</b> stay in the local app data directory.</li>
-    <li><b>API keys</b> (planner/STT/TTS and optional realtime) are stored encrypted with OS secure storage (DPAPI on Windows, Keychain on macOS, OS keyring on Linux). They are never written to <code>settings.json</code>, returned through RPC, rendered back into the UI or written to logs; the main process passes the decrypted keys only to the sidecar child process at launch.</li>
+    <li><b>API keys</b> (MiniMax, DeepSeek, STT/TTS and optional realtime) are stored separately and encrypted with OS secure storage (DPAPI on Windows, Keychain on macOS, OS keyring on Linux). They are never written to <code>settings.json</code>, returned through RPC, rendered back into the UI or written to logs; the main process passes the decrypted keys only to the sidecar child process at launch.</li>
     <li><b>Run history</b> is written locally as JSONL and frame files. History replay is renderer-only and never executes anything.</li>
     <li><b>Voice</b> recordings are not saved by default; audio is sent to the configured STT provider only for push-to-talk utterances, and assistant text is sent to the configured TTS provider only for spoken replies.</li>
     <li><b>The Orb for coding agents</b> — the confirmed prompt, visual context, approvals, tool calls and results will stay in the same local journal and renderer-only replay.</li>

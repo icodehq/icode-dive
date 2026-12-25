@@ -129,6 +129,8 @@ export default function OnboardingApp() {
   const [showLiveKey, setShowLiveKey] = useState(false);
   const [plannerKeyInput, setPlannerKeyInput] = useState('');
   const [showPlannerKey, setShowPlannerKey] = useState(false);
+  const [deepseekKeyInput, setDeepseekKeyInput] = useState('');
+  const [showDeepseekKey, setShowDeepseekKey] = useState(false);
 
   const savingRef = useRef(false);
   const envCheckBusyRef = useRef(false);
@@ -260,6 +262,11 @@ export default function OnboardingApp() {
   const selectedProvider = providers.find((provider) => provider.id === form.liveProvider);
   const isQwen = form.liveProvider === 'qwen';
   const isMock = form.liveProvider === 'mock';
+  const agentProviderName =
+    form.agentProvider === 'deepseek'
+      ? t('settings.agentProvider.deepseekName')
+      : t('settings.agentProvider.minimaxName');
+  const agentModel = form.agentProvider === 'deepseek' ? form.deepseekModel : form.plannerModel;
 
   function update<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     setForm((previous) => (previous ? { ...previous, [key]: value } : previous));
@@ -284,7 +291,7 @@ export default function OnboardingApp() {
 
   async function applySettings(
     nextForm: AppSettings,
-    secret?: { liveApiKey?: string; plannerApiKey?: string },
+    secret?: { liveApiKey?: string; plannerApiKey?: string; deepseekApiKey?: string },
   ): Promise<SettingsSnapshot> {
     savingRef.current = true;
     setSaving(true);
@@ -301,6 +308,10 @@ export default function OnboardingApp() {
       if (secret?.plannerApiKey) {
         setPlannerKeyInput('');
         setShowPlannerKey(false);
+      }
+      if (secret?.deepseekApiKey) {
+        setDeepseekKeyInput('');
+        setShowDeepseekKey(false);
       }
       setSaveStage('ready');
       return next;
@@ -351,7 +362,9 @@ export default function OnboardingApp() {
       return null;
     }
     const hasPlannerKey =
-      snapshot.plannerApiKeyConfigured || Boolean(plannerKeyInput.trim());
+      form.agentProvider === 'deepseek'
+        ? snapshot.deepseekApiKeyConfigured || Boolean(deepseekKeyInput.trim())
+        : snapshot.plannerApiKeyConfigured || Boolean(plannerKeyInput.trim());
     if (!hasPlannerKey) {
       return t('onboarding.error.pasteApiKey');
     }
@@ -366,11 +379,17 @@ export default function OnboardingApp() {
       return;
     }
     try {
-      const key = liveKeyInput.trim();
-      const plannerKey = plannerKeyInput.trim();
-      const secret: { liveApiKey?: string; plannerApiKey?: string } = {};
-      if (key) secret.liveApiKey = key;
-      if (plannerKey) secret.plannerApiKey = plannerKey;
+      const secret: { liveApiKey?: string; plannerApiKey?: string; deepseekApiKey?: string } = {};
+      if (form.voiceMode === 'realtime') {
+        const key = liveKeyInput.trim();
+        if (key) secret.liveApiKey = key;
+      } else if (form.agentProvider === 'deepseek') {
+        const deepseekKey = deepseekKeyInput.trim();
+        if (deepseekKey) secret.deepseekApiKey = deepseekKey;
+      } else {
+        const plannerKey = plannerKeyInput.trim();
+        if (plannerKey) secret.plannerApiKey = plannerKey;
+      }
       await applySettings(form, Object.keys(secret).length > 0 ? secret : undefined);
       await waitForRuntime();
       setStep(1);
@@ -577,46 +596,127 @@ export default function OnboardingApp() {
             <section className="onboarding-card">
               <div className="onboarding-card-title">{t('settings.planner.cardTitle')}</div>
               <div className="onboarding-hint">{t('settings.planner.cardHint')}</div>
-              <Field
-                label={t('settings.field.plannerApiKey')}
-                hint={t('settings.field.plannerApiKeyHint')}
+              <div
+                className="onboarding-form-grid"
+                role="radiogroup"
+                aria-label={t('settings.agentProvider.aria')}
               >
-                <div className="onboarding-secret-row">
-                  <input
-                    type={showPlannerKey ? 'text' : 'password'}
-                    data-setting="plannerApiKey"
-                    value={plannerKeyInput}
-                    autoComplete="off"
-                    placeholder={
-                      snapshot.plannerApiKeyConfigured
-                        ? t('onboarding.field.apiKeyPlaceholderSaved')
-                        : t('onboarding.field.apiKeyPlaceholder')
-                    }
-                    onChange={(event) => setPlannerKeyInput(event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="onboarding-button secondary"
-                    data-action="toggle-planner-api-key"
-                    onClick={() => setShowPlannerKey((value) => !value)}
+                {(['minimax', 'deepseek'] as const).map((provider) => {
+                  const active = form.agentProvider === provider;
+                  return (
+                    <button
+                      type="button"
+                      key={provider}
+                      className={`onboarding-policy ${active ? 'active' : ''}`}
+                      data-agent-provider={provider}
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => update('agentProvider', provider)}
+                    >
+                      <span className="onboarding-policy-radio" aria-hidden="true" />
+                      <span className="onboarding-policy-copy">
+                        <span className="onboarding-policy-title">
+                          {provider === 'minimax'
+                            ? t('settings.agentProvider.minimaxName')
+                            : t('settings.agentProvider.deepseekName')}
+                        </span>
+                        <span className="onboarding-policy-description">
+                          {provider === 'minimax'
+                            ? t('settings.agentProvider.minimaxHint')
+                            : t('settings.agentProvider.deepseekHint')}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {form.agentProvider === 'deepseek' ? (
+                <>
+                  <Field
+                    label={t('settings.field.deepseekApiKey')}
+                    hint={t('settings.field.deepseekApiKeyHint')}
                   >
-                    {showPlannerKey ? t('common.hide') : t('common.show')}
-                  </button>
-                </div>
-              </Field>
-              <Field
-                label={t('settings.field.plannerBaseUrl')}
-                hint={t('settings.field.plannerBaseUrlHint')}
-              >
-                <input
-                  type="text"
-                  data-setting="plannerBaseUrl"
-                  value={form.plannerBaseUrl}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(event) => update('plannerBaseUrl', event.target.value)}
-                />
-              </Field>
+                    <div className="onboarding-secret-row">
+                      <input
+                        type={showDeepseekKey ? 'text' : 'password'}
+                        data-setting="deepseekApiKey"
+                        value={deepseekKeyInput}
+                        autoComplete="off"
+                        placeholder={
+                          snapshot.deepseekApiKeyConfigured
+                            ? t('onboarding.field.apiKeyPlaceholderSaved')
+                            : t('onboarding.field.apiKeyPlaceholder')
+                        }
+                        onChange={(event) => setDeepseekKeyInput(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="onboarding-button secondary"
+                        data-action="toggle-deepseek-api-key"
+                        onClick={() => setShowDeepseekKey((value) => !value)}
+                      >
+                        {showDeepseekKey ? t('common.hide') : t('common.show')}
+                      </button>
+                    </div>
+                  </Field>
+                  <Field
+                    label={t('settings.field.deepseekBaseUrl')}
+                    hint={t('settings.field.deepseekBaseUrlHint')}
+                  >
+                    <input
+                      type="text"
+                      data-setting="deepseekBaseUrl"
+                      value={form.deepseekBaseUrl}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => update('deepseekBaseUrl', event.target.value)}
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field
+                    label={t('settings.field.plannerApiKey')}
+                    hint={t('settings.field.plannerApiKeyHint')}
+                  >
+                    <div className="onboarding-secret-row">
+                      <input
+                        type={showPlannerKey ? 'text' : 'password'}
+                        data-setting="plannerApiKey"
+                        value={plannerKeyInput}
+                        autoComplete="off"
+                        placeholder={
+                          snapshot.plannerApiKeyConfigured
+                            ? t('onboarding.field.apiKeyPlaceholderSaved')
+                            : t('onboarding.field.apiKeyPlaceholder')
+                        }
+                        onChange={(event) => setPlannerKeyInput(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="onboarding-button secondary"
+                        data-action="toggle-planner-api-key"
+                        onClick={() => setShowPlannerKey((value) => !value)}
+                      >
+                        {showPlannerKey ? t('common.hide') : t('common.show')}
+                      </button>
+                    </div>
+                  </Field>
+                  <Field
+                    label={t('settings.field.plannerBaseUrl')}
+                    hint={t('settings.field.plannerBaseUrlHint')}
+                  >
+                    <input
+                      type="text"
+                      data-setting="plannerBaseUrl"
+                      value={form.plannerBaseUrl}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => update('plannerBaseUrl', event.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
             </section>
             )}
             {form.voiceMode === 'realtime' && (
@@ -868,7 +968,7 @@ export default function OnboardingApp() {
                 <span className="onboarding-summary-label">{t('onboarding.summary.mode')}</span>
                 <span className="onboarding-summary-value">
                   {form.voiceMode === 'agent'
-                    ? t('onboarding.summary.modeAgent')
+                    ? t('onboarding.summary.modeAgent', { provider: agentProviderName })
                     : t('onboarding.summary.modeRealtime')}
                 </span>
               </div>
@@ -876,7 +976,7 @@ export default function OnboardingApp() {
                 <span className="onboarding-summary-label">{t('onboarding.summary.model')}</span>
                 <span className="onboarding-summary-value ev-mono">
                   {form.voiceMode === 'agent'
-                    ? `${form.plannerModel || t('onboarding.summary.defaultModel')} · MiniMax STT/TTS`
+                    ? `${agentModel || t('onboarding.summary.defaultModel')} · ${t('onboarding.summary.speechStack', { provider: agentProviderName })}`
                     : `${selectedProvider?.name ?? form.liveProvider} · ${
                         form.liveModel || t('onboarding.summary.defaultModel')
                       }`}

@@ -29,9 +29,10 @@ export interface SettingsServiceOptions {
 export type SettingsProgressReporter = (progress: SettingsSaveProgress) => void;
 
 /**
- * Owns the persisted settings file, the encrypted live API key and the active
- * UI locale. Saving settings validates input, persists the file/key and then
- * asks the supervisor to restart the sidecar with the new configuration.
+ * Owns the persisted settings file, the encrypted provider API keys (realtime,
+ * MiniMax/planner and DeepSeek) and the active UI locale. Saving settings
+ * validates input, persists the file/keys and then asks the supervisor to
+ * restart the sidecar with the new configuration.
  */
 export class SettingsService {
   private readonly settingsFile: string;
@@ -66,6 +67,10 @@ export class SettingsService {
     return this.secretStore.getPlannerApiKey();
   }
 
+  deepseekApiKey(): string | null {
+    return this.secretStore.getDeepSeekApiKey();
+  }
+
   contentProtectionEnabled(): boolean {
     if (process.env.ICODE_DIVE_DISABLE_CONTENT_PROTECTION === '1') {
       return false;
@@ -79,6 +84,7 @@ export class SettingsService {
         this.settings,
         this.secretStore.hasLiveApiKey(),
         this.secretStore.hasPlannerApiKey(),
+        this.secretStore.hasDeepSeekApiKey(),
       ),
       dataDir: this.options.dataDir,
     };
@@ -106,6 +112,7 @@ export class SettingsService {
     }
     let liveKeyUpdate: string | null | undefined;
     let plannerKeyUpdate: string | null | undefined;
+    let deepseekKeyUpdate: string | null | undefined;
     if (rawSecret && typeof rawSecret === 'object') {
       const record = rawSecret as Record<string, unknown>;
       if ('liveApiKey' in record) {
@@ -124,6 +131,14 @@ export class SettingsService {
           plannerKeyUpdate = value.trim();
         }
       }
+      if ('deepseekApiKey' in record) {
+        const value = record.deepseekApiKey;
+        if (value === null) {
+          deepseekKeyUpdate = null;
+        } else if (typeof value === 'string' && value.trim()) {
+          deepseekKeyUpdate = value.trim();
+        }
+      }
     }
     report?.({ stage: 'saving' });
     try {
@@ -136,6 +151,11 @@ export class SettingsService {
         this.secretStore.clearPlannerApiKey();
       } else if (typeof plannerKeyUpdate === 'string') {
         this.secretStore.setPlannerApiKey(plannerKeyUpdate);
+      }
+      if (deepseekKeyUpdate === null) {
+        this.secretStore.clearDeepSeekApiKey();
+      } else if (typeof deepseekKeyUpdate === 'string') {
+        this.secretStore.setDeepSeekApiKey(deepseekKeyUpdate);
       }
       saveSettingsFile(this.settingsFile, next);
       this.settings = next;

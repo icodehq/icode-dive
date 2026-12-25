@@ -28,7 +28,40 @@ const (
 	GroundingOff     = "off"
 	GroundingPrefer  = "prefer"
 	GroundingRequire = "require"
+
+	ProviderMiniMax  = "minimax"
+	ProviderDeepSeek = "deepseek"
 )
+
+// ParseProvider normalizes an agent or speech provider preset id.
+func ParseProvider(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", ProviderMiniMax:
+		return ProviderMiniMax, nil
+	case ProviderDeepSeek:
+		return ProviderDeepSeek, nil
+	default:
+		return "", fmt.Errorf("unknown provider %q (want minimax or deepseek)", raw)
+	}
+}
+
+// ResolveProviders resolves the agent provider and speech provider preset.
+// An empty speech provider follows the agent provider so a single provider
+// selection configures the full agent voice stack.
+func ResolveProviders(agentRaw, speechRaw string) (string, string, error) {
+	agent, err := ParseProvider(agentRaw)
+	if err != nil {
+		return "", "", fmt.Errorf("agent provider: %w", err)
+	}
+	if strings.TrimSpace(speechRaw) == "" {
+		return agent, agent, nil
+	}
+	speech, err := ParseProvider(speechRaw)
+	if err != nil {
+		return "", "", fmt.Errorf("speech provider: %w", err)
+	}
+	return agent, speech, nil
+}
 
 // Features controls safety mechanisms that can be disabled for evaluation
 // ablation. Production defaults enable all of them.
@@ -109,12 +142,24 @@ type Config struct {
 	ClarifyAPIKeyEnv string        `json:"-"`
 	ClarifyTimeout   time.Duration `json:"-"`
 
+	AgentProvider  string `json:"-"`
+	SpeechProvider string `json:"-"`
+
 	PlannerBaseURL             string        `json:"-"`
 	PlannerModel               string        `json:"-"`
 	PlannerReasoningEffort     string        `json:"-"`
 	PlannerMaxCompletionTokens int           `json:"-"`
 	PlannerTimeout             time.Duration `json:"-"`
 	PlannerAPIKeyEnv           string        `json:"-"`
+
+	DeepSeekBaseURL         string        `json:"-"`
+	DeepSeekModel           string        `json:"-"`
+	DeepSeekReasoningEffort string        `json:"-"`
+	DeepSeekThinking        bool          `json:"-"`
+	DeepSeekMaxTokens       int           `json:"-"`
+	DeepSeekTimeout         time.Duration `json:"-"`
+	DeepSeekAPIKeyEnv       string        `json:"-"`
+	DeepSeekTTSVoice        string        `json:"-"`
 
 	STTBaseURL   string        `json:"-"`
 	STTModel     string        `json:"-"`
@@ -155,12 +200,24 @@ func Default() Config {
 		ClarifyAPIKeyEnv:       "ICODE_DIVE_CLARIFY_API_KEY",
 		ClarifyTimeout:         3 * time.Second,
 
+		AgentProvider:  ProviderMiniMax,
+		SpeechProvider: "",
+
 		PlannerBaseURL:             "https://api.minimax.io/v1",
 		PlannerModel:               "MiniMax-M4",
 		PlannerReasoningEffort:     "low",
 		PlannerMaxCompletionTokens: 8192,
 		PlannerTimeout:             180 * time.Second,
 		PlannerAPIKeyEnv:           "ICODE_DIVE_PLANNER_API_KEY",
+
+		DeepSeekBaseURL:         "https://api.deepseek.com",
+		DeepSeekModel:           "deepseek-flash",
+		DeepSeekReasoningEffort: "low",
+		DeepSeekThinking:        true,
+		DeepSeekMaxTokens:       16384,
+		DeepSeekTimeout:         180 * time.Second,
+		DeepSeekAPIKeyEnv:       "ICODE_DIVE_DEEPSEEK_API_KEY",
+		DeepSeekTTSVoice:        "stella",
 
 		STTBaseURL:   "https://api.minimax.io/v1",
 		STTModel:     "asr-1.0",

@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,4 +124,30 @@ func resultMap(t *testing.T, msg wireMessage) map[string]any {
 		t.Fatalf("unmarshal result %s: %v", msg.Result, err)
 	}
 	return result
+}
+
+func TestSidecarRejectsUnknownProviderBeforeStarting(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--agent-provider", "kimi", "--bridge", "mock"}, strings.NewReader(""), &stdout, &stderr)
+	if code != 2 {
+		t.Fatalf("exit code = %d, want 2; stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "provider") {
+		t.Fatalf("stderr = %q, want provider error", stderr.String())
+	}
+}
+
+func TestSidecarStartsWithDeepSeekProviderPreset(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{
+		"--bridge", "mock",
+		"--agent-provider", "deepseek",
+		"--speech-provider", "deepseek",
+		"--deepseek-base-url", "http://127.0.0.1:1",
+		"--deepseek-model", "deepseek-flash",
+		"--enable-mock-provider",
+	}, strings.NewReader(""), &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr=%s", code, stderr.String())
+	}
 }

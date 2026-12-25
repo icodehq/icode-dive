@@ -13,9 +13,12 @@ export type ActionFeedbackMode = 'auto' | 'full' | 'subtle' | 'off';
 
 export type VoiceMode = 'agent' | 'realtime';
 
+export type AgentProvider = 'minimax' | 'deepseek';
+
 export interface AppSettings {
   version: 1;
   voiceMode: VoiceMode;
+  agentProvider: AgentProvider;
   liveProvider: string;
   liveModel: string;
   liveRegion: string;
@@ -27,6 +30,9 @@ export interface AppSettings {
   plannerBaseUrl: string;
   plannerModel: string;
   ttsVoice: string;
+  deepseekBaseUrl: string;
+  deepseekModel: string;
+  deepseekTtsVoice: string;
   policy: PolicyMode;
   contentProtection: boolean;
   actionFeedback: ActionFeedbackMode;
@@ -45,6 +51,7 @@ export interface SettingsSnapshot {
   settings: AppSettings;
   liveApiKeyConfigured: boolean;
   plannerApiKeyConfigured: boolean;
+  deepseekApiKeyConfigured: boolean;
   dataDir?: string;
 }
 
@@ -52,11 +59,13 @@ export interface SaveSecretUpdate {
   /** A non-empty string replaces the stored key; null removes it. */
   liveApiKey?: string | null;
   plannerApiKey?: string | null;
+  deepseekApiKey?: string | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   version: 1,
   voiceMode: 'agent',
+  agentProvider: 'minimax',
   liveProvider: '',
   liveModel: '',
   liveRegion: 'cn-beijing',
@@ -68,6 +77,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   plannerBaseUrl: 'https://api.minimaxi.com/v1',
   plannerModel: 'MiniMax-M4',
   ttsVoice: 'English_Graceful_Lady',
+  deepseekBaseUrl: 'https://api.deepseek.com',
+  deepseekModel: 'deepseek-flash',
+  deepseekTtsVoice: 'stella',
   policy: 'review',
   contentProtection: true,
   actionFeedback: 'auto',
@@ -78,6 +90,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 const POLICY_MODES = new Set<PolicyMode>(['dry-run', 'review', 'auto']);
 const ACTION_FEEDBACK_MODES = new Set<ActionFeedbackMode>(['auto', 'full', 'subtle', 'off']);
 const VOICE_MODES = new Set<VoiceMode>(['agent', 'realtime']);
+const AGENT_PROVIDERS = new Set<AgentProvider>(['minimax', 'deepseek']);
 
 export const ACTION_FEEDBACK_ARG_PREFIX = '--icode-dive-action-feedback=';
 
@@ -135,6 +148,9 @@ export function normalizeSettings(raw: unknown): AppSettings {
   const voiceMode = VOICE_MODES.has(input.voiceMode as VoiceMode)
     ? (input.voiceMode as VoiceMode)
     : DEFAULT_SETTINGS.voiceMode;
+  const agentProvider = AGENT_PROVIDERS.has(input.agentProvider as AgentProvider)
+    ? (input.agentProvider as AgentProvider)
+    : DEFAULT_SETTINGS.agentProvider;
   const language = isLanguageSetting(input.language)
     ? input.language
     : DEFAULT_SETTINGS.language;
@@ -142,6 +158,7 @@ export function normalizeSettings(raw: unknown): AppSettings {
   return {
     version: 1,
     voiceMode,
+    agentProvider,
     liveProvider: asString(input.liveProvider, DEFAULT_SETTINGS.liveProvider).trim().toLowerCase(),
     liveModel: asString(input.liveModel, DEFAULT_SETTINGS.liveModel).trim(),
     liveRegion:
@@ -156,6 +173,11 @@ export function normalizeSettings(raw: unknown): AppSettings {
       DEFAULT_SETTINGS.plannerBaseUrl,
     plannerModel: asString(input.plannerModel, DEFAULT_SETTINGS.plannerModel).trim(),
     ttsVoice: asString(input.ttsVoice, DEFAULT_SETTINGS.ttsVoice).trim(),
+    deepseekBaseUrl:
+      asString(input.deepseekBaseUrl, DEFAULT_SETTINGS.deepseekBaseUrl).trim() ||
+      DEFAULT_SETTINGS.deepseekBaseUrl,
+    deepseekModel: asString(input.deepseekModel, DEFAULT_SETTINGS.deepseekModel).trim(),
+    deepseekTtsVoice: asString(input.deepseekTtsVoice, DEFAULT_SETTINGS.deepseekTtsVoice).trim(),
     policy,
     contentProtection: asBoolean(input.contentProtection, DEFAULT_SETTINGS.contentProtection),
     actionFeedback: normalizeActionFeedback(input.actionFeedback, DEFAULT_SETTINGS.actionFeedback),
@@ -174,7 +196,14 @@ export function validateSettings(settings: AppSettings, locale: Locale = 'en'): 
   if (settings.liveInputDeviceId.length > 256) {
     return translate(locale, 'settings.error.inputDeviceIdTooLong');
   }
-  if (settings.plannerBaseUrl.length > 512 || settings.plannerModel.length > 128 || settings.ttsVoice.length > 128) {
+  if (
+    settings.plannerBaseUrl.length > 512 ||
+    settings.plannerModel.length > 128 ||
+    settings.ttsVoice.length > 128 ||
+    settings.deepseekBaseUrl.length > 512 ||
+    settings.deepseekModel.length > 128 ||
+    settings.deepseekTtsVoice.length > 128
+  ) {
     return translate(locale, 'settings.error.providerSettingsTooLong');
   }
   if (!Number.isFinite(settings.liveFps) || settings.liveFps <= 0 || settings.liveFps > 60) {

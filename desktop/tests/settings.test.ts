@@ -25,8 +25,26 @@ function tempDir(): string {
 
 test('default settings include language system and normalize missing fields', () => {
   assert.equal(DEFAULT_SETTINGS.language, 'system');
+  assert.equal(DEFAULT_SETTINGS.agentProvider, 'minimax');
+  assert.equal(DEFAULT_SETTINGS.deepseekBaseUrl, 'https://api.deepseek.com');
+  assert.equal(DEFAULT_SETTINGS.deepseekModel, 'deepseek-flash');
+  assert.equal(DEFAULT_SETTINGS.deepseekTtsVoice, 'stella');
   assert.deepEqual(normalizeSettings({}), DEFAULT_SETTINGS);
   assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+});
+
+test('agent provider defaults to MiniMax and accepts DeepSeek', () => {
+  assert.equal(normalizeSettings({}).agentProvider, 'minimax');
+  assert.equal(normalizeSettings({ agentProvider: 'deepseek' }).agentProvider, 'deepseek');
+  assert.equal(normalizeSettings({ agentProvider: 'kimi' }).agentProvider, 'minimax');
+  assert.equal(
+    normalizeSettings({ deepseekBaseUrl: '   ' }).deepseekBaseUrl,
+    'https://api.deepseek.com',
+  );
+  assert.equal(
+    normalizeSettings({ deepseekModel: ' deepseek-v4-pro ' }).deepseekModel,
+    'deepseek-v4-pro',
+  );
 });
 
 test('legacy settings without language load with the default language', () => {
@@ -178,4 +196,58 @@ test('desktop sidecar args enable the built-in mock provider for demo mode', () 
   });
   assert.ok(args.includes('--enable-mock-provider'));
   assert.ok(args.includes('--bridge'));
+});
+
+test('desktop sidecar args pass the selected agent provider and both provider presets', () => {
+  const minimaxArgs = buildSidecarArgs({
+    settings: { ...DEFAULT_SETTINGS, policy: 'review' },
+    env: {},
+    dataDir: '/tmp/icode-dive',
+  });
+  assert.deepEqual(minimaxArgs.slice(minimaxArgs.indexOf('--agent-provider'), minimaxArgs.indexOf('--agent-provider') + 4), [
+    '--agent-provider',
+    'minimax',
+    '--speech-provider',
+    'minimax',
+  ]);
+  assert.ok(minimaxArgs.includes('--planner-base-url'));
+  assert.ok(minimaxArgs.includes('--deepseek-base-url'));
+
+  const deepseekSettings = {
+    ...DEFAULT_SETTINGS,
+    agentProvider: 'deepseek' as const,
+    deepseekBaseUrl: 'https://proxy.example/deepseek',
+    deepseekModel: 'deepseek-v4-pro',
+    deepseekTtsVoice: 'tide',
+  };
+  const deepseekArgs = buildSidecarArgs({
+    settings: deepseekSettings,
+    env: {},
+    dataDir: '/tmp/icode-dive',
+  });
+  assert.equal(
+    deepseekArgs[deepseekArgs.indexOf('--agent-provider') + 1],
+    'deepseek',
+  );
+  assert.equal(
+    deepseekArgs[deepseekArgs.indexOf('--speech-provider') + 1],
+    'deepseek',
+  );
+  assert.equal(
+    deepseekArgs[deepseekArgs.indexOf('--deepseek-base-url') + 1],
+    'https://proxy.example/deepseek',
+  );
+  assert.equal(
+    deepseekArgs[deepseekArgs.indexOf('--deepseek-model') + 1],
+    'deepseek-v4-pro',
+  );
+  assert.equal(
+    deepseekArgs[deepseekArgs.indexOf('--deepseek-tts-voice') + 1],
+    'tide',
+  );
+  // MiniMax remains registered as a second planner for switching presets.
+  assert.equal(
+    deepseekArgs[deepseekArgs.indexOf('--planner-base-url') + 1],
+    DEFAULT_SETTINGS.plannerBaseUrl,
+  );
 });

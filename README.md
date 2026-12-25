@@ -53,7 +53,7 @@ the control room where that fleet runs and where you keep the final review.
 ## Quick start
 
 1. **Download and install** the latest build for [Windows, macOS or Linux](https://github.com/icodehq/icode-dive/releases/latest). Unsigned builds show a first-launch warning; allow Screen Recording and Accessibility permissions when asked.
-2. **Connect MiniMax.** On first launch, Onboarding asks you to choose a voice mode and connect its model. **Agent mode (default)** uses a MiniMax API key and base URL (China: `https://api.minimaxi.com/v1`; global: `https://api.minimax.io/v1`) for the turn-based planner (`MiniMax-M4`), speech-to-text (`asr-1.0`) and text-to-speech. **Realtime mode (optional)** uses Qwen-Omni-Realtime or Gemini Live. Keys are stored in OS secure storage and passed only to the local sidecar. You can switch modes later in Settings → Model. See [Model policy](#model-policy) for what we support and why.
+2. **Connect a provider.** On first launch, Onboarding asks you to choose a voice mode and connect its model. **Agent mode (default)** supports a single provider preset that covers the turn-based planner, speech-to-text and text-to-speech: **MiniMax** (default: `MiniMax-M4` planner, `asr-1.0` STT, MiniMax TTS; China base `https://api.minimaxi.com/v1`, global `https://api.minimax.io/v1`) or **DeepSeek** (experimental: `deepseek-flash` planner, DeepSeek ASR/TTS, base `https://api.deepseek.com`). Each preset has its own API key. **Realtime mode (optional)** uses Qwen-Omni-Realtime or Gemini Live. Keys are stored in OS secure storage and passed only to the local sidecar. You can switch modes or presets later in Settings → Model. See [Model policy](#model-policy) for what we support and why.
 3. **Say what you want.** Press `Ctrl+Shift+Space` (`⌘+Shift+Space` on macOS), speak, and approve or deny by voice or on the target-anchored Confirm Pill. Open the Console to inspect readable steps, raw events, JSONL and renderer-only replay.
 
 Using Claude Code, Codex or another agent? Point it at [`skills/icode-dive/SKILL.md`](skills/icode-dive/SKILL.md) for setup instructions.
@@ -88,13 +88,14 @@ That gap between API models and Skydive's native interface is why Dive treats th
 | Role | Support | Why |
 |---|---|---|
 | Voice agent (default) | **MiniMax M4** planner + **MiniMax ASR 1.0** STT + **MiniMax TTS**, push-to-talk | Turn-based plan/act/observe loop with spoken input and spoken replies |
+| Voice agent (optional preset) | **DeepSeek Flash** planner + **DeepSeek ASR/TTS**, push-to-talk | Experimental full-stack preset selectable in Settings → Model; verified live end-to-end against real DeepSeek APIs in a mock-desktop test, pending our task-suite benchmark. Uses a separate DeepSeek key and keeps the same execution core and policy; DeepSeek server-side tools are not enabled |
 | Optional realtime voice path | **Qwen3.8-Omni-Flash-Realtime** (verified live), **Gemini 4 Live** (adapter included) | Low-latency audio, interruption, screen frames and tool calls in one realtime session |
-| Planning candidates | Claude Opus 5.5, Claude Sonnet 5.5, Kimi K3.1 Pro | Top turn-based models; provider integration is incremental, MiniMax M4 is the first shipped planner |
+| Planning candidates | Claude Opus 5.5, Claude Sonnet 5.5, Kimi K3.1 Pro | Top turn-based models; provider integration is incremental. Kimi is not integrated because its official API does not provide STT/TTS |
 | Harness | Go sidecar | Active-window capture, accessibility targeting, verification, approvals, local journal |
 
 **We do not claim "any model works."** Weak or small models fail on real desktop tasks. We list a planner model as supported only after it passes our own task suite or equivalent validation. Rankings are dated, platform-dependent, mostly vendor-reported and not product benchmarks — see [Evaluation](https://icodehq.github.io/icode-dive/evaluating-realtime-models/) for methodology and caveats.
 
-**Current release status:** the turn-based agent voice path (MiniMax planner/STT/TTS, push-to-talk, voice approval, Confirm Pill) is implemented and verified end-to-end against real MiniMax APIs; the optional realtime path is implemented and verified live with Qwen-Omni-Realtime (Gemini Live is covered by adapter tests). Settings → Model → Voice mode switches between them. Additional planner vendors are next.
+**Current release status:** the turn-based agent voice path (MiniMax planner/STT/TTS, push-to-talk, voice approval, Confirm Pill) is implemented and verified end-to-end against real MiniMax APIs; the optional realtime path is implemented and verified live with Qwen-Omni-Realtime (Gemini Live is covered by adapter tests). Settings → Model → Voice mode switches between them. A DeepSeek full-stack Agent preset (planner + ASR + TTS) is implemented and has been verified live end-to-end against real DeepSeek APIs in a mock-desktop test; it remains experimental until it is benchmarked on our task suite, and MiniMax remains the default. Additional planner vendors are next.
 
 ## Highlights
 
@@ -117,7 +118,7 @@ That gap between API models and Skydive's native interface is why Dive treats th
 
 **Say it. Dive does it.** iCode Dive is an open-source, voice-first computer-use harness: a floating Orb, a transient state caption, an on-demand Console workspace, a transparent target Overlay, a target-anchored Confirm Pill, and a single Go sidecar. Say a goal: Dive transcribes your voice, runs a turn-based agent loop that observes the active window, calls tools, checks every action against your policy, speaks the result through TTS, and records every step. Side-effect actions can require explicit approval, run automatically, or stop at a dry-run plan. Your interaction surfaces are excluded from model screenshots by default.
 
-**Status: v0.5.13.** Settings → Model → Voice mode selects between the default **Agent** path — push-to-talk STT (MiniMax `asr-1.0`) → turn-based planner (`MiniMax-M4`) with the shared tool/policy/approval/verification execution core → TTS playback — and the optional **Realtime** path (Qwen-Omni-Realtime or Gemini Live), which remains a separate session loop. The Go sidecar owns desktop bridges, policy, approvals, Confirm Pill, Overlay, local journal/history, coding-agent orchestration and JSON-RPC; Electron is a thin shell. Download a release or build from source.
+**Status: v0.5.13.** Settings → Model → Voice mode selects between the default **Agent** path — push-to-talk STT → turn-based planner with the shared tool/policy/approval/verification execution core → TTS playback, using the MiniMax preset by default (`MiniMax-M4` + `asr-1.0` + MiniMax TTS) or the experimental DeepSeek preset (`deepseek-flash` + DeepSeek ASR/TTS) — and the optional **Realtime** path (Qwen-Omni-Realtime or Gemini Live), which remains a separate session loop. The Go sidecar owns desktop bridges, policy, approvals, Confirm Pill, Overlay, local journal/history, coding-agent orchestration and JSON-RPC; Electron is a thin shell. Download a release or build from source.
 
 **More than a Skydive alternative: the Orb for coding agents.** Dive sees your screen, hears you, and resolves “this” and “that” against the UI. When the work belongs in code, it turns rough speech into a grounded prompt, captures the relevant visuals — the active window, referenced UI elements, the error or screen state — shows you both, waits for your voice confirmation, and hands the prompt plus visuals to your coding agent — Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, Windsurf, Cline, Amp, Qwen Code, Goose, OpenCode or Pi — in a structured headless session. One Orb. One active session. One local journal. <a href="https://icodehq.github.io/icode-dive/preview/dive-orb.html">Try the Orb preview</a>.
 
@@ -144,13 +145,13 @@ That gap between API models and Skydive's native interface is why Dive treats th
   <sub>You ↔ Dive Orb ↔ your coding agent. Dive captures the visuals and sends them with your confirmed prompt; your coding agent keeps its own loop.</sub>
 </p>
 
-- **Turn-based agent loop with voice I/O.** The Dive Bar records push-to-talk audio, MiniMax STT returns a transcript, the agent planner (`MiniMax-M4`) calls policy-gated tools through the shared execution core, and final assistant text is synthesized through MiniMax TTS. The Qwen/Gemini realtime adapters remain available as a separate optional session loop. A deterministic mock realtime provider keeps development, tests and packaged smoke offline.
+- **Turn-based agent loop with voice I/O.** The Dive Bar records push-to-talk audio, the selected provider's STT returns a transcript, the agent planner (MiniMax `MiniMax-M4` by default, or DeepSeek `deepseek-flash`) calls policy-gated tools through the shared execution core, and final assistant text is synthesized through the selected provider's TTS. The Qwen/Gemini realtime adapters remain available as a separate optional session loop. A deterministic mock realtime provider keeps development, tests and packaged smoke offline.
 - **Safe by default.** Only the active window is captured. Side-effect tools pass through dry-run / review / auto policy, optional approval, action limits, rate limits and no-change / repeat-call / repeat-click loop guards. Target-local freshness checks compare the target patch before dispatch, and post-action verification uses raw pixels when available. Run history is written locally as JSONL and frames.
 - **Accessibility-aware targeting.** When the desktop exposes an accessibility tree, `observe` returns a numbered element table and actions prefer `target.element_id`; the sidecar re-reads the element and rechecks the target area before acting, with normalized coordinates and optional vision grounding as fallback. Element ids are per-observation and sensitive values stay redacted.
 - **Approval where your eyes are.** Approvals raise a Confirm Pill next to the target (or near the active window center when the action has no target coordinates) with a countdown ring, hover-to-pause, `Return`/`Esc` shortcuts and focus release back to the target. A per-display overlay shows an AI action layer (cursor halo, click/drag/scroll/keyboard HUD, approval box and result marks) while native bridges glide the real OS cursor.
 - **Readable, auditable runs.** Structured events become human steps (`Looked at the screen`, `Clicked`, `Typed "..."`, `Finished — ...`) with timings, inputs, results, raw events, frame strips, Copy log and Copy JSONL. History replay is renderer-only and never executes anything.
 - **History replay.** Saved sessions replay step by step with frame-local target highlights; replay is renderer-only and never executes tools.
-- **Voice-first agent loop.** Click the bottom-right Dive orb (or press `Ctrl+Shift+Space`) to start talking; click again to transcribe and run the agent turn. Click while Dive works to interrupt, and right-click for history, settings and quit. Speech is transcribed by MiniMax `asr-1.0`, final replies are spoken through MiniMax TTS, and approvals can be answered by voice. `Esc` ends the session.
+- **Voice-first agent loop.** Click the bottom-right Dive orb (or press `Ctrl+Shift+Space`) to start talking; click again to transcribe and run the agent turn. Click while Dive works to interrupt, and right-click for history, settings and quit. Speech is transcribed by the selected provider's STT (MiniMax `asr-1.0` by default), final replies are spoken through its TTS (MiniMax by default), and approvals can be answered by voice. `Esc` ends the session.
 - **The Orb for coding agents.** One voice for desktop actions and your coding agents. Dive sees your screen, turns rough speech into a grounded prompt, captures the relevant visuals, shows you both before anything is sent, waits for your voice confirmation, and hands the prompt plus visuals to Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, Windsurf, Cline, Amp, Qwen Code, Goose, OpenCode or Pi in a structured headless session — with the same policy, approvals, journal and replay as desktop actions.
 - **Cross-platform by design.** A native desktop bridge handles active-window capture, window bounds, input and Per-Monitor DPI mapping. The harness, shared execution core, agent loop, tools, policy, speech clients, realtime session and RPC layer are platform-neutral and tested on Linux, Windows and macOS in CI.
 - **Agent-native.** Electron is a pure UI shell. All runtime logic lives behind a JSON-RPC 2.0 sidecar over NDJSON stdio, so the same core can be driven by a CLI, a test harness or another client.
@@ -321,7 +322,8 @@ The Orb-only loop: nothing is sent to a coding agent without your explicit confi
 ### Voice agent and realtime providers
 
 - **MiniMax M4 planner** — OpenAI-compatible turn-based planner with tool calls, reasoning history and active-window screenshots/accessibility data. Set the MiniMax API key and base URL (China: `https://api.minimaxi.com/v1`; global: `https://api.minimax.io/v1`).
-- **MiniMax speech** — `asr-1.0` transcribes WAV-wrapped 16 kHz push-to-talk audio; TTS synthesizes final assistant text to 24 kHz PCM for WebAudio playback. Both fall back to the planner key when separate STT/TTS keys are not set.
+- **DeepSeek preset (experimental)** — OpenAI-compatible `deepseek-flash` planner with thinking mode and vision, plus DeepSeek ASR (`/v1/tools/asr`) and TTS (`/v1/tools/tts`, 24 kHz PCM). Uses its own DeepSeek API key and is selected as one Agent provider preset; DeepSeek server-side tools (web search, OCR, fetch) stay disabled so the harness keeps all tools and policy.
+- **Provider speech** — MiniMax `asr-1.0` / T2A and DeepSeek ASR/TTS transcribe WAV-wrapped 16 kHz push-to-talk audio and synthesize final assistant text to 24 kHz PCM for WebAudio playback. MiniMax STT/TTS fall back to the MiniMax planner key when separate keys are not set; DeepSeek speech uses the DeepSeek key.
 - **Optional realtime path** — **Qwen-Omni-Realtime** (needs an API key and workspace-scoped Workspace ID) and **Gemini Live** (needs an API key) remain available as a separate realtime session loop.
 - **Harness instructions and tools** — the sidecar injects the shared harness prompt, available tool schemas and the active policy mode into every session. Tool calls still pass through the same policy, approval and journal path.
 
@@ -341,7 +343,7 @@ The Orb-only loop: nothing is sent to a coding agent without your explicit confi
 
 ### Voice session
 
-- **Push-to-talk agent loop** — microphone audio is captured as 16 kHz mono PCM16 via AudioWorklet only while recording, buffered during the utterance, then transcribed by MiniMax `asr-1.0`. The transcript runs one planner/tool turn; final assistant text is synthesized by MiniMax TTS and played through WebAudio. `Interrupt` and `Stop` cut working/playback immediately.
+- **Push-to-talk agent loop** — microphone audio is captured as 16 kHz mono PCM16 via AudioWorklet only while recording, buffered during the utterance, then transcribed by the selected provider (MiniMax `asr-1.0` by default, or DeepSeek ASR). The transcript runs one planner/tool turn; final assistant text is synthesized by the selected provider's TTS and played through WebAudio. `Interrupt` and `Stop` cut working/playback immediately.
 - **Keyboard listening toggle** — press `Ctrl+Shift+Space` (`⌘+Shift+Space` on macOS) from any app to start or stop the voice session without stealing focus from the target window; `Ctrl+Alt+Space` still reveals and focuses the Dive Bar.
 - **One-orb interaction** — click the orb to start a session and record, click again to transcribe and run, or click while Dive is working to interrupt. While an approval is pending, the orb records a short approve/deny answer. Hover shows a hint; right-click opens Start/Stop listening, History, Settings and Quit. Pick a specific microphone in Settings → Model, or keep the system default.
 - **Session recording** — transcripts, tool calls, approval events and errors are written to local run history; raw audio is not saved by default.
@@ -357,7 +359,7 @@ iCode Dive has no hosted account service, no analytics SDK and no telemetry endp
 
 | Path | When | What leaves the machine | Where |
 |---|---|---|---|
-| **Agent voice session** | While a voice agent session is active | Push-to-talk microphone audio (STT); transcript, active-window screenshots and accessibility data sent to the planner; final assistant text (TTS) | The configured MiniMax STT, planner and TTS endpoints under your agreement with MiniMax |
+| **Agent voice session** | While a voice agent session is active | Push-to-talk microphone audio (STT); transcript, tool results, active-window screenshots and accessibility data sent to the planner; final assistant text (TTS) | The configured Agent provider preset (MiniMax by default, or DeepSeek) — all three stages use that preset's endpoints under your agreement with the provider |
 | **Optional realtime session** | While a realtime session is active | Microphone audio, optional active-window JPEG frames, text/tool results | The configured realtime provider (Qwen / Gemini) under your agreement with that provider |
 
 - API keys are stored encrypted with OS secure storage (DPAPI on Windows, Keychain on macOS, OS keyring on Linux). They are never written to `settings.json`, returned through RPC, rendered back into the UI, or written to logs; the main process passes the decrypted keys only to the sidecar child process at launch.
@@ -392,8 +394,8 @@ Electron is a pure UI shell. All runtime logic lives in one Go sidecar process.
 │  voice agent      push-to-talk audio → STT   │
 │                   → agent planner loop →     │
 │                   TTS → WebAudio             │
-│  planner          MiniMax-M4 (turn-based)    │
-│  speech           MiniMax asr-1.0 + TTS      │
+│  planner          MiniMax-M4 / DeepSeek Flash│
+│  speech           MiniMax / DeepSeek STT+TTS │
 │  execution core   tool call → policy →       │
 │                   approve → execute → verify │
 │  optional realtime Qwen-Omni-Realtime,       │
@@ -486,10 +488,12 @@ Local E2E probe scripts currently live outside the repository because they need 
 
 Configure models in **Onboarding** or **Settings → Model**:
 
-- **Voice mode** — `Agent` (default, MiniMax push-to-talk) or `Realtime` (Qwen/Gemini continuous voice session). Stop the active session before switching; saving restarts the sidecar.
-- **MiniMax API key** — powers the turn-based planner, STT and TTS by default. Stored encrypted with OS secure storage (`secrets.json` ciphertext), passed only to the sidecar process, and never returned to the renderer or logs.
+- **Voice mode** — `Agent` (default, push-to-talk) or `Realtime` (Qwen/Gemini continuous voice session). Stop the active session before switching; saving restarts the sidecar.
+- **Agent provider preset** — `MiniMax` (default) or `DeepSeek` (experimental). The preset selects the planner, STT and TTS together; provider internals stay separate so mixed providers can be added later.
+- **Provider API keys** — MiniMax and DeepSeek keys are stored separately in encrypted OS secure storage (`secrets.json` ciphertext), passed only to the sidecar process, and never returned to the renderer or logs. A MiniMax key is never reused for DeepSeek.
 - **MiniMax base URL** — China platform `https://api.minimaxi.com/v1`; global `https://api.minimax.io/v1`. The key is region-specific.
-- **Planner model / TTS voice** — defaults `MiniMax-M4` and `English_Graceful_Lady`; adjustable in Settings.
+- **DeepSeek base URL** — `https://api.deepseek.com` by default. DeepSeek planner model defaults to `deepseek-flash`; TTS voice defaults to `stella` (or `tide`).
+- **Planner model / TTS voice** — MiniMax defaults `MiniMax-M4` and `English_Graceful_Lady`; DeepSeek defaults `deepseek-flash` and `stella`; adjustable in Settings.
 - **Optional realtime provider** — choose Qwen-Omni-Realtime or Gemini Live (providers come from the running sidecar). Qwen needs a `ws-...` workspace-scoped domain id and region (Beijing default, Singapore optional); Gemini needs an API key.
 - **Options** — `Speak replies aloud` controls audio playback; `Let the model see my screen` controls active-window frames sent to the planner/realtime provider.
 - First-run Onboarding appears for fresh profiles until completed; Settings → About reopens the guide.
@@ -526,8 +530,8 @@ assets/         Logo, branding and README screenshots
 <summary><strong>Sidecar and desktop internals</strong></summary>
 
 - `sidecar/internal/agent` — turn-based agent session: messages, planner calls, tool-call loop and normalized events.
-- `sidecar/internal/planner` — planner interface and MiniMax M4 OpenAI-compatible client.
-- `sidecar/internal/speech` — STT/TTS interfaces and MiniMax `asr-1.0` / T2A clients.
+- `sidecar/internal/planner` — planner interface, shared OpenAI-compatible Chat Completions mapping, and MiniMax M4 / DeepSeek Flash clients.
+- `sidecar/internal/speech` — STT/TTS interfaces, shared PCM16 WAV helper, MiniMax `asr-1.0` / T2A clients and DeepSeek ASR/TTS clients.
 - `sidecar/internal/execution` — shared tool executor: validation, policy, approvals, freshness, verification and loop guards.
 - `sidecar/internal/session` — shared event, state, usage and error contract.
 - `sidecar/internal/live` — optional realtime session manager, provider adapters, frame scheduler, tool bridge adapter, run recorder and mock provider.
@@ -643,7 +647,7 @@ A harness, not an assistant. An open-source alternative to OpenAI Skydive.
 | Status | Cross-platform (Windows, Linux, macOS); releases and source builds | Available on macOS | 30-minute macOS-only app; build from source | v0.6.2/v0.6.3 downloads |
 | Platforms | Cross-platform: Windows, Linux and macOS as equal targets; platform-neutral core CI-tested on all three; native desktop bridges and packaging per OS | macOS at launch | macOS 14+; Rust Win/Linux clients foundation | macOS, Windows, Linux |
 | Stack | Electron UI shell + Go sidecar (JSON-RPC/NDJSON) | OpenAI desktop app | Python brain + SwiftUI app | Electron + JavaScript |
-| Models | MiniMax M4 turn-based planner + MiniMax ASR/TTS voice path; optional realtime Qwen3.8-Omni-Flash-Realtime and Gemini 4 Live; no “any model” claim | GPT-6.1 Terra cloud only | Any model incl. local; ChatGPT plan via Codex CLI | Gemini Live default, ChatGPT/Codex sign-in, local Ollama |
+| Models | MiniMax M4 turn-based planner + MiniMax ASR/TTS default, experimental DeepSeek full-stack preset; optional realtime Qwen3.8-Omni-Flash-Realtime and Gemini 4 Live; no “any model” claim | GPT-6.1 Terra cloud only | Any model incl. local; ChatGPT plan via Codex CLI | Gemini Live default, ChatGPT/Codex sign-in, local Ollama |
 | Capture | Active window only; own UI excluded | Desktop video + audio stream | Full screen; Private mode binds one app | Screen capture |
 | Safety | dry-run/review/auto, limits, loop guards, Confirm Pill, Esc×2, local audit + replay | Stop control and Esc×2 | Safety gate, modes, confirm irreversible, Esc×2 | Permissions and input guards |
 | Orb for coding agents | Agent planner sees the screen and voice-confirms a grounded prompt with captured visuals; your coding agent keeps its own loop in a structured headless session. No Console, no TUI, no harness picker | Computer-use voice for the screen | MCP server for Claude Code, Codex, Cursor; no integrated voice loop found | Not found in app code (15 Dec 2026) |
@@ -653,7 +657,7 @@ Guides and dated comparisons: [Why iCode Dive is a harness](https://icodehq.gith
 
 ## FAQ
 
-**Do I need an API key?** Yes for voice agent sessions: iCode Dive uses **MiniMax** (planner `MiniMax-M4`, STT `asr-1.0`, and TTS) by default; set the key and the right regional base URL. The optional realtime path connects to **Qwen-Omni-Realtime** or **Gemini Live**. Keys are stored in OS secure storage and passed only to the local sidecar; there is no hosted account. A deterministic mock provider is available for offline development and tests of the realtime path.
+**Do I need an API key?** Yes for voice agent sessions: iCode Dive uses **MiniMax** (planner `MiniMax-M4`, STT `asr-1.0`, and TTS) by default; set the MiniMax key and the right regional base URL. A separate **DeepSeek** preset (planner `deepseek-flash`, DeepSeek ASR/TTS) is selectable as an experimental alternative with its own key. The optional realtime path connects to **Qwen-Omni-Realtime** or **Gemini Live**. Keys are stored in OS secure storage and passed only to the local sidecar; there is no hosted account. A deterministic mock provider is available for offline development and tests of the realtime path.
 
 **Why don't you support any model?** Computer use is still model-limited. The strongest planners are turn-based, while realtime voice models are better for fast conversation and execution; weak models fail on real desktop tasks. Dive gates planner models by benchmark results and our own task suite. See [Model policy](#model-policy).
 
@@ -665,7 +669,7 @@ Guides and dated comparisons: [Why iCode Dive is a harness](https://icodehq.gith
 
 **Can Claude Code, Codex or Cursor use it?** Yes: one voice loop can hand a confirmed prompt plus captured visuals to Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot, Windsurf, Cline, Amp, Qwen Code, Goose, OpenCode or Pi in a structured headless session, under the same policy and journal.
 
-**What data leaves my computer?** Only while a session is active. In the agent voice path, push-to-talk audio goes to the configured STT provider, the transcript plus active-window screenshots/accessibility data go to the planner provider, and final assistant text goes to the TTS provider (MiniMax by default). In the optional realtime path, microphone audio and optional active-window frames go to the configured realtime provider (Qwen / Gemini). The sidecar talks to the UI over stdio and opens no listening network port. Run history stays local; replay is renderer-only and never re-executes actions.
+**What data leaves my computer?** Only while a session is active. In the agent voice path, push-to-talk audio goes to the configured STT provider, the transcript plus tool results, active-window screenshots and accessibility data go to the planner provider, and final assistant text goes to the TTS provider — all from the selected Agent provider preset (MiniMax by default, or DeepSeek). In the optional realtime path, microphone audio and optional active-window frames go to the configured realtime provider (Qwen / Gemini). The sidecar talks to the UI over stdio and opens no listening network port. Run history stays local; replay is renderer-only and never re-executes actions.
 
 **How is this different from Freefall, Opensky or DeskDive?** Those projects focus on different tradeoffs (for example macOS-first, lightweight binaries, or local/offline models). iCode Dive focuses on policy and approvals outside the model, Confirm Pill, a local JSONL journal with renderer-only replay, and one voice loop for 12 coding agents. See [iCode Dive compared](#icode-dive-compared) and the dated comparison pages below.
 

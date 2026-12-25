@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,29 +63,44 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	clarifyModel := fs.String("clarify-model", envOrDefault("ICODE_DIVE_CLARIFY_MODEL", ""), "text model id for model-assisted clarification")
 	clarifyKeyEnv := fs.String("clarify-key-env", envOrDefault("ICODE_DIVE_CLARIFY_KEY_ENV", defaults.ClarifyAPIKeyEnv), "environment variable holding the clarification API key")
 	clarifyTimeout := fs.Duration("clarify-timeout", defaults.ClarifyTimeout, "clarification analyzer timeout")
-	plannerBaseURL := fs.String("planner-base-url", envOrDefault("ICODE_DIVE_PLANNER_BASE_URL", defaults.PlannerBaseURL), "OpenAI-compatible planner base URL (MiniMax by default)")
-	plannerModel := fs.String("planner-model", envOrDefault("ICODE_DIVE_PLANNER_MODEL", defaults.PlannerModel), "turn-based planner model id")
-	plannerReasoningEffort := fs.String("planner-reasoning-effort", envOrDefault("ICODE_DIVE_PLANNER_REASONING_EFFORT", defaults.PlannerReasoningEffort), "planner reasoning effort: low, medium, high, xhigh, or max")
-	plannerMaxTokens := fs.Int("planner-max-tokens", defaults.PlannerMaxCompletionTokens, "planner max completion tokens")
-	plannerTimeout := fs.Duration("planner-timeout", defaults.PlannerTimeout, "planner request timeout")
-	plannerKeyEnv := fs.String("planner-key-env", envOrDefault("ICODE_DIVE_PLANNER_KEY_ENV", defaults.PlannerAPIKeyEnv), "environment variable holding the planner API key")
+	agentProviderFlag := fs.String("agent-provider", envOrDefault("ICODE_DIVE_AGENT_PROVIDER", defaults.AgentProvider), "agent provider preset: minimax or deepseek")
+	speechProviderFlag := fs.String("speech-provider", envOrDefault("ICODE_DIVE_SPEECH_PROVIDER", defaults.SpeechProvider), "speech provider preset: minimax or deepseek (empty follows --agent-provider)")
+	plannerBaseURL := fs.String("planner-base-url", envOrDefault("ICODE_DIVE_PLANNER_BASE_URL", defaults.PlannerBaseURL), "MiniMax OpenAI-compatible planner base URL")
+	plannerModel := fs.String("planner-model", envOrDefault("ICODE_DIVE_PLANNER_MODEL", defaults.PlannerModel), "MiniMax turn-based planner model id")
+	plannerReasoningEffort := fs.String("planner-reasoning-effort", envOrDefault("ICODE_DIVE_PLANNER_REASONING_EFFORT", defaults.PlannerReasoningEffort), "MiniMax planner reasoning effort: low, medium, high, xhigh, or max")
+	plannerMaxTokens := fs.Int("planner-max-tokens", envOrDefaultInt("ICODE_DIVE_PLANNER_MAX_TOKENS", defaults.PlannerMaxCompletionTokens), "MiniMax planner max completion tokens")
+	plannerTimeout := fs.Duration("planner-timeout", defaults.PlannerTimeout, "MiniMax planner request timeout")
+	plannerKeyEnv := fs.String("planner-key-env", envOrDefault("ICODE_DIVE_PLANNER_KEY_ENV", defaults.PlannerAPIKeyEnv), "environment variable holding the MiniMax API key")
+	deepseekBaseURL := fs.String("deepseek-base-url", envOrDefault("ICODE_DIVE_DEEPSEEK_BASE_URL", defaults.DeepSeekBaseURL), "DeepSeek API base URL")
+	deepseekModel := fs.String("deepseek-model", envOrDefault("ICODE_DIVE_DEEPSEEK_MODEL", defaults.DeepSeekModel), "DeepSeek planner model id")
+	deepseekReasoningEffort := fs.String("deepseek-reasoning-effort", envOrDefault("ICODE_DIVE_DEEPSEEK_REASONING_EFFORT", defaults.DeepSeekReasoningEffort), "DeepSeek planner reasoning effort: low, high, or max (none disables thinking)")
+	deepseekThinking := fs.Bool("deepseek-thinking", envOrDefaultBool("ICODE_DIVE_DEEPSEEK_THINKING", defaults.DeepSeekThinking), "enable DeepSeek thinking mode")
+	deepseekMaxTokens := fs.Int("deepseek-max-tokens", envOrDefaultInt("ICODE_DIVE_DEEPSEEK_MAX_TOKENS", defaults.DeepSeekMaxTokens), "DeepSeek planner max output tokens")
+	deepseekTimeout := fs.Duration("deepseek-timeout", defaults.DeepSeekTimeout, "DeepSeek planner request timeout")
+	deepseekKeyEnv := fs.String("deepseek-key-env", envOrDefault("ICODE_DIVE_DEEPSEEK_KEY_ENV", defaults.DeepSeekAPIKeyEnv), "environment variable holding the DeepSeek API key (planner and DeepSeek speech)")
+	deepseekTTSVoice := fs.String("deepseek-tts-voice", envOrDefault("ICODE_DIVE_DEEPSEEK_TTS_VOICE", defaults.DeepSeekTTSVoice), "DeepSeek text-to-speech voice id (stella or tide)")
 	sttBaseURL := fs.String("stt-base-url", envOrDefault("ICODE_DIVE_STT_BASE_URL", envOrDefault("ICODE_DIVE_PLANNER_BASE_URL", defaults.STTBaseURL)), "MiniMax speech-to-text base URL")
-	sttModel := fs.String("stt-model", envOrDefault("ICODE_DIVE_STT_MODEL", defaults.STTModel), "speech-to-text model id")
-	sttLanguage := fs.String("stt-language", envOrDefault("ICODE_DIVE_STT_LANGUAGE", defaults.STTLanguage), "optional speech-to-text language (BCP-47; empty auto-detects)")
+	sttModel := fs.String("stt-model", envOrDefault("ICODE_DIVE_STT_MODEL", defaults.STTModel), "MiniMax speech-to-text model id")
+	sttLanguage := fs.String("stt-language", envOrDefault("ICODE_DIVE_STT_LANGUAGE", defaults.STTLanguage), "optional MiniMax speech-to-text language (BCP-47; empty auto-detects)")
 	sttTimeout := fs.Duration("stt-timeout", defaults.STTTimeout, "speech-to-text request timeout")
-	sttKeyEnv := fs.String("stt-key-env", envOrDefault("ICODE_DIVE_STT_KEY_ENV", defaults.STTAPIKeyEnv), "environment variable holding the speech-to-text API key (falls back to the planner key)")
+	sttKeyEnv := fs.String("stt-key-env", envOrDefault("ICODE_DIVE_STT_KEY_ENV", defaults.STTAPIKeyEnv), "environment variable holding the MiniMax speech-to-text API key (falls back to the MiniMax planner key)")
 	ttsBaseURL := fs.String("tts-base-url", envOrDefault("ICODE_DIVE_TTS_BASE_URL", envOrDefault("ICODE_DIVE_PLANNER_BASE_URL", defaults.TTSBaseURL)), "MiniMax text-to-speech base URL")
-	ttsModel := fs.String("tts-model", envOrDefault("ICODE_DIVE_TTS_MODEL", defaults.TTSModel), "text-to-speech model id")
-	ttsVoice := fs.String("tts-voice", envOrDefault("ICODE_DIVE_TTS_VOICE", defaults.TTSVoice), "text-to-speech voice id")
-	ttsSampleRate := fs.Int("tts-sample-rate", defaults.TTSSampleRate, "text-to-speech PCM sample rate")
+	ttsModel := fs.String("tts-model", envOrDefault("ICODE_DIVE_TTS_MODEL", defaults.TTSModel), "MiniMax text-to-speech model id")
+	ttsVoice := fs.String("tts-voice", envOrDefault("ICODE_DIVE_TTS_VOICE", defaults.TTSVoice), "MiniMax text-to-speech voice id")
+	ttsSampleRate := fs.Int("tts-sample-rate", defaults.TTSSampleRate, "MiniMax text-to-speech PCM sample rate")
 	ttsTimeout := fs.Duration("tts-timeout", defaults.TTSTimeout, "text-to-speech request timeout")
-	ttsKeyEnv := fs.String("tts-key-env", envOrDefault("ICODE_DIVE_TTS_KEY_ENV", defaults.TTSAPIKeyEnv), "environment variable holding the text-to-speech API key (falls back to the planner key)")
+	ttsKeyEnv := fs.String("tts-key-env", envOrDefault("ICODE_DIVE_TTS_KEY_ENV", defaults.TTSAPIKeyEnv), "environment variable holding the MiniMax text-to-speech API key (falls back to the MiniMax planner key)")
 	enableMockProvider := fs.Bool("enable-mock-provider", envBool("ICODE_DIVE_ENABLE_MOCK_PROVIDER"), "expose the offline mock realtime provider (demo/evaluation/conformance)")
 	probeDesktop := fs.Bool("probe-desktop", false, "capture the active window once, print JSON metadata, and exit")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 
+	agentProvider, speechProvider, providerErr := config.ResolveProviders(*agentProviderFlag, *speechProviderFlag)
+	if providerErr != nil {
+		fmt.Fprintf(stderr, "provider config error: %v\n", providerErr)
+		return 2
+	}
 	policyMode, err := policy.ParseMode(*policyFlag)
 	if err != nil {
 		fmt.Fprintf(stderr, "policy config error: %v\n", err)
@@ -104,12 +120,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "clarification config error: %v\n", err)
 		return 2
 	}
-	if *groundingTimeout <= 0 || *clarifyTimeout <= 0 || *plannerTimeout <= 0 || *sttTimeout <= 0 || *ttsTimeout <= 0 {
+	if *groundingTimeout <= 0 || *clarifyTimeout <= 0 || *plannerTimeout <= 0 || *deepseekTimeout <= 0 || *sttTimeout <= 0 || *ttsTimeout <= 0 {
 		fmt.Fprintln(stderr, "model request timeouts must be positive")
 		return 2
 	}
 	if *plannerMaxTokens <= 0 {
 		fmt.Fprintln(stderr, "planner-max-tokens must be positive")
+		return 2
+	}
+	if *deepseekMaxTokens <= 0 {
+		fmt.Fprintln(stderr, "deepseek-max-tokens must be positive")
 		return 2
 	}
 	if *ttsSampleRate <= 0 {
@@ -139,6 +159,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	cfg := defaults
+	cfg.AgentProvider = agentProvider
+	cfg.SpeechProvider = speechProvider
 	cfg.Policy = string(policyMode)
 	cfg.MaxDuration = *maxDuration
 	cfg.MaxActions = *maxActions
@@ -163,6 +185,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	cfg.PlannerMaxCompletionTokens = *plannerMaxTokens
 	cfg.PlannerTimeout = *plannerTimeout
 	cfg.PlannerAPIKeyEnv = strings.TrimSpace(*plannerKeyEnv)
+	cfg.DeepSeekBaseURL = strings.TrimSpace(*deepseekBaseURL)
+	cfg.DeepSeekModel = strings.TrimSpace(*deepseekModel)
+	cfg.DeepSeekReasoningEffort = strings.TrimSpace(*deepseekReasoningEffort)
+	cfg.DeepSeekThinking = *deepseekThinking
+	cfg.DeepSeekMaxTokens = *deepseekMaxTokens
+	cfg.DeepSeekTimeout = *deepseekTimeout
+	cfg.DeepSeekAPIKeyEnv = strings.TrimSpace(*deepseekKeyEnv)
+	cfg.DeepSeekTTSVoice = strings.TrimSpace(*deepseekTTSVoice)
 	cfg.STTBaseURL = strings.TrimSpace(*sttBaseURL)
 	cfg.STTModel = strings.TrimSpace(*sttModel)
 	cfg.STTLanguage = strings.TrimSpace(*sttLanguage)
@@ -207,39 +237,83 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "planner config error: %v\n", plannerErr)
 		return 2
 	}
-	svc.RegisterAgentPlanner("minimax", minimaxPlanner)
-	sttKey := strings.TrimSpace(os.Getenv(cfg.STTAPIKeyEnv))
-	if sttKey == "" {
-		sttKey = strings.TrimSpace(os.Getenv(cfg.PlannerAPIKeyEnv))
-	}
-	transcriber, sttErr := speech.NewMiniMaxTranscriber(speech.MiniMaxTranscriberConfig{
-		BaseURL:  cfg.STTBaseURL,
-		Model:    cfg.STTModel,
-		APIKey:   sttKey,
-		Language: cfg.STTLanguage,
-		Timeout:  cfg.STTTimeout,
+	svc.RegisterAgentPlanner(config.ProviderMiniMax, minimaxPlanner)
+	deepseekPlanner, deepseekErr := planner.NewDeepSeek(planner.DeepSeekConfig{
+		BaseURL:         cfg.DeepSeekBaseURL,
+		Model:           cfg.DeepSeekModel,
+		APIKey:          os.Getenv(cfg.DeepSeekAPIKeyEnv),
+		ReasoningEffort: cfg.DeepSeekReasoningEffort,
+		DisableThinking: !cfg.DeepSeekThinking,
+		MaxTokens:       cfg.DeepSeekMaxTokens,
+		Timeout:         cfg.DeepSeekTimeout,
 	})
-	if sttErr != nil {
-		fmt.Fprintf(stderr, "speech config error: %v\n", sttErr)
+	if deepseekErr != nil {
+		fmt.Fprintf(stderr, "deepseek planner config error: %v\n", deepseekErr)
 		return 2
+	}
+	svc.RegisterAgentPlanner(config.ProviderDeepSeek, deepseekPlanner)
+
+	var transcriber speech.Transcriber
+	var synthesizer speech.Synthesizer
+	if cfg.SpeechProvider == config.ProviderDeepSeek {
+		key := strings.TrimSpace(os.Getenv(cfg.DeepSeekAPIKeyEnv))
+		deepseekTranscriber, sttErr := speech.NewDeepSeekTranscriber(speech.DeepSeekTranscriberConfig{
+			BaseURL: cfg.DeepSeekBaseURL,
+			APIKey:  key,
+			Timeout: cfg.STTTimeout,
+		})
+		if sttErr != nil {
+			fmt.Fprintf(stderr, "speech config error: %v\n", sttErr)
+			return 2
+		}
+		transcriber = deepseekTranscriber
+		deepseekSynthesizer, ttsErr := speech.NewDeepSeekSynthesizer(speech.DeepSeekSynthesizerConfig{
+			BaseURL: cfg.DeepSeekBaseURL,
+			VoiceID: cfg.DeepSeekTTSVoice,
+			APIKey:  key,
+			Timeout: cfg.TTSTimeout,
+		})
+		if ttsErr != nil {
+			fmt.Fprintf(stderr, "tts config error: %v\n", ttsErr)
+			return 2
+		}
+		synthesizer = deepseekSynthesizer
+	} else {
+		sttKey := strings.TrimSpace(os.Getenv(cfg.STTAPIKeyEnv))
+		if sttKey == "" {
+			sttKey = strings.TrimSpace(os.Getenv(cfg.PlannerAPIKeyEnv))
+		}
+		minimaxTranscriber, sttErr := speech.NewMiniMaxTranscriber(speech.MiniMaxTranscriberConfig{
+			BaseURL:  cfg.STTBaseURL,
+			Model:    cfg.STTModel,
+			APIKey:   sttKey,
+			Language: cfg.STTLanguage,
+			Timeout:  cfg.STTTimeout,
+		})
+		if sttErr != nil {
+			fmt.Fprintf(stderr, "speech config error: %v\n", sttErr)
+			return 2
+		}
+		transcriber = minimaxTranscriber
+		ttsKey := strings.TrimSpace(os.Getenv(cfg.TTSAPIKeyEnv))
+		if ttsKey == "" {
+			ttsKey = strings.TrimSpace(os.Getenv(cfg.PlannerAPIKeyEnv))
+		}
+		minimaxSynthesizer, ttsErr := speech.NewMiniMaxSynthesizer(speech.MiniMaxSynthesizerConfig{
+			BaseURL:    cfg.TTSBaseURL,
+			Model:      cfg.TTSModel,
+			VoiceID:    cfg.TTSVoice,
+			APIKey:     ttsKey,
+			SampleRate: cfg.TTSSampleRate,
+			Timeout:    cfg.TTSTimeout,
+		})
+		if ttsErr != nil {
+			fmt.Fprintf(stderr, "tts config error: %v\n", ttsErr)
+			return 2
+		}
+		synthesizer = minimaxSynthesizer
 	}
 	svc.SetAgentTranscriber(transcriber)
-	ttsKey := strings.TrimSpace(os.Getenv(cfg.TTSAPIKeyEnv))
-	if ttsKey == "" {
-		ttsKey = strings.TrimSpace(os.Getenv(cfg.PlannerAPIKeyEnv))
-	}
-	synthesizer, ttsErr := speech.NewMiniMaxSynthesizer(speech.MiniMaxSynthesizerConfig{
-		BaseURL:    cfg.TTSBaseURL,
-		Model:      cfg.TTSModel,
-		VoiceID:    cfg.TTSVoice,
-		APIKey:     ttsKey,
-		SampleRate: cfg.TTSSampleRate,
-		Timeout:    cfg.TTSTimeout,
-	})
-	if ttsErr != nil {
-		fmt.Fprintf(stderr, "tts config error: %v\n", ttsErr)
-		return 2
-	}
 	svc.SetAgentSynthesizer(synthesizer)
 	srv := buildServer(stdin, stdout, svc)
 
@@ -284,6 +358,33 @@ func envBool(key string) bool {
 	default:
 		return false
 	}
+}
+
+func envOrDefaultBool(key string, fallback bool) bool {
+	value, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return fallback
+	}
+}
+
+func envOrDefaultInt(key string, fallback int) int {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }
 
 func validateModelEndpoint(name, rawURL, model string) error {

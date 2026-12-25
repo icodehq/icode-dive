@@ -65,10 +65,10 @@ plus application errors:
 | `live.text` | Send typed user text to the active session: `sessionId`, `text`. Starts a model response in text-only sessions. |
 | `live.interrupt` | Interrupt the current model response/playback: `sessionId`. |
 | `live.stop` | End the active session and finalize the recorded run: `sessionId`. |
-| `agent.start` | Start one turn-based agent session: `planner` (registered planner id; `minimax` is registered at sidecar startup using `ICODE_DIVE_PLANNER_API_KEY`; China platform keys also need `ICODE_DIVE_PLANNER_BASE_URL=https://api.minimaxi.com/v1`; test harnesses may register `mock`), optional `model`, optional `instructions`. One active session across realtime and agent modes. Returns `sessionId`, `mode: "agent"`, `planner`, `model`, `state`. **Trust boundary:** planner requests send the transcript and active-window screenshots/accessibility data to the planner provider. |
+| `agent.start` | Start one turn-based agent session: `planner` (registered planner id; `minimax` is registered at sidecar startup using `ICODE_DIVE_PLANNER_API_KEY`, and `deepseek` using `ICODE_DIVE_DEEPSEEK_API_KEY`; test harnesses may register `mock`), optional `model`, optional `instructions`. One active session across realtime and agent modes. Returns `sessionId`, `mode: "agent"`, `planner`, `model`, `state`. **Trust boundary:** planner requests send the transcript, tool results, active-window screenshots and accessibility data to the selected planner provider. DeepSeek server-side tools (web search, OCR, fetch) are never enabled; the harness owns all tools and policy. |
 | `agent.text` | Send typed user text to the active agent session: `sessionId`, `text`. Runs the planner/tool loop until final text, a terminal tool, or an error. (Internal/evaluation helper; the product voice path uses `agent.audio` + `agent.audio.commit`.) |
 | `agent.audio` | Append one push-to-talk microphone chunk to the active agent session: `sessionId`, `seq`, base64 16 kHz mono PCM16 `pcm`, `sampleRate`, `timestampMs`. Audio is buffered until commit; max 500 s / 50 MB. |
-| `agent.audio.commit` | End the current utterance: the sidecar converts buffered PCM to WAV, calls the configured MiniMax `asr-1.0` transcription endpoint, emits `state: "transcribing"` and submits the transcript to the agent planner loop. Returns `ok`, `sessionId`, `transcript`. Requires `ICODE_DIVE_STT_API_KEY` (falls back to `ICODE_DIVE_PLANNER_API_KEY`) and `ICODE_DIVE_STT_BASE_URL` for the chosen region (China: `https://api.minimaxi.com/v1`). **Trust boundary:** microphone audio is sent to the speech-to-text provider. |
+| `agent.audio.commit` | End the current utterance: the sidecar converts buffered PCM to WAV, calls the configured speech-to-text endpoint, emits `state: "transcribing"` and submits the transcript to the agent planner loop. Returns `ok`, `sessionId`, `transcript`. The active speech provider is selected at sidecar startup with `--speech-provider minimax|deepseek` (empty follows `--agent-provider`, default `minimax`). MiniMax uses `asr-1.0` at `ICODE_DIVE_STT_BASE_URL` with `ICODE_DIVE_STT_API_KEY` (falling back to the MiniMax planner key); China keys need `https://api.minimaxi.com/v1`. DeepSeek uses `/v1/tools/asr` at the DeepSeek base URL with `ICODE_DIVE_DEEPSEEK_API_KEY` and accepts 16-bit PCM WAV or Ogg Opus (≤8 MiB, ≤120 s). **Trust boundary:** microphone audio is sent to the configured speech-to-text provider. |
 | `agent.interrupt` | Cancel the current agent planner/tool turn: `sessionId`. |
 | `agent.stop` | End the active agent session and finalize the recorded run: `sessionId`. |
 | `confirm.response` | Answer an approval request by single-use request ID (`requestId`, `allow`). |
@@ -84,6 +84,15 @@ blocks `live.start` (`live_busy`), and an active realtime session blocks
 `agent.start` (`agent_busy`). Both modes execute tools through the same shared
 execution core and approval flow.
 
+Agent provider presets are selected at sidecar startup (`--agent-provider` and
+`--speech-provider`) and exposed to the renderer as `agentProvider` in settings;
+the renderer passes that id as `agent.start.planner`. The sidecar always
+registers both `minimax` and `deepseek` planners. Their keys are separate:
+`ICODE_DIVE_PLANNER_API_KEY` for MiniMax and `ICODE_DIVE_DEEPSEEK_API_KEY` for
+DeepSeek (planner and DeepSeek speech); a MiniMax key is never reused for
+DeepSeek. DeepSeek has no realtime voice model, so Realtime mode remains
+Qwen-Omni-Realtime or Gemini Live.
+
 ## Server notifications
 
 | Notification | Purpose |
@@ -97,7 +106,7 @@ execution core and approval flow.
 | `state` | `sessionId`, `state`: `connecting`, `ready`, `listening`, `transcribing`, `speaking`, `thinking`, `acting`, `idle`, `closing`, `closed` |
 | `input_transcript` | `role`, `text`/`delta`, `final` |
 | `output_text` | `text`/`delta`, `final` |
-| `output_audio` | base64 `pcm` (PCM16 24 kHz), `sampleRate`. For agent sessions the sidecar synthesizes final assistant text through MiniMax T2A (`ICODE_DIVE_TTS_API_KEY` falls back to `ICODE_DIVE_PLANNER_API_KEY`; `ICODE_DIVE_TTS_BASE_URL` for region) and emits this event before the turn ends. **Trust boundary:** assistant text is sent to the TTS provider. |
+| `output_audio` | base64 `pcm` (PCM16 24 kHz), `sampleRate`. For agent sessions the sidecar synthesizes final assistant text through the active speech provider and emits this event before the turn ends: MiniMax T2A (`ICODE_DIVE_TTS_API_KEY` falls back to the MiniMax planner key; `ICODE_DIVE_TTS_BASE_URL` for region) or, with `--speech-provider deepseek`, DeepSeek `/v1/tools/tts` (`ICODE_DIVE_DEEPSEEK_API_KEY`, voice `stella` or `tide`). **Trust boundary:** assistant text is sent to the configured TTS provider. |
 | `tool_call` | `callId`, `name`, `arguments` |
 | `action` | `callId`, `name`, `input`, `action`: `windowId`, `windowRect`, normalized `target`/`to`/`cursorStart` (0–1000), optional desktop-pixel `bounds`, `button`, `count`, `direction`, `amount`, `keys`, `text`, `durationMs`, optional `glideMs` |
 | `tool_result` | `callId`, `name`, `ok`, `status`, `output`/`error`, `observationId`, `verdict`, `target`, `question`, `options`, `data`, `changed` (the provider receives the structured result JSON, including optional `elements`/`windows`/`steps`/`data`; the UI event keeps the compact fields) |

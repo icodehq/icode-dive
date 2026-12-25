@@ -11,9 +11,10 @@ interface StoredSecrets {
   version: 1;
   liveApiKey?: StoredEntry;
   plannerApiKey?: StoredEntry;
+  deepseekApiKey?: StoredEntry;
 }
 
-type SecretKind = 'liveApiKey' | 'plannerApiKey';
+type SecretKind = 'liveApiKey' | 'plannerApiKey' | 'deepseekApiKey';
 
 /**
  * Stores provider API keys encrypted with Electron safeStorage (DPAPI on
@@ -53,6 +54,22 @@ export class SecretStore {
 
   clearPlannerApiKey(): void {
     this.clearSecret('plannerApiKey');
+  }
+
+  hasDeepSeekApiKey(): boolean {
+    return this.entry('deepseekApiKey') !== null;
+  }
+
+  getDeepSeekApiKey(): string | null {
+    return this.decryptEntry(this.entry('deepseekApiKey'));
+  }
+
+  setDeepSeekApiKey(key: string): void {
+    this.setSecret('deepseekApiKey', key);
+  }
+
+  clearDeepSeekApiKey(): void {
+    this.clearSecret('deepseekApiKey');
   }
 
   private setSecret(kind: SecretKind, key: string): void {
@@ -103,9 +120,11 @@ export class SecretStore {
       const record = raw as Record<string, unknown>;
       const liveApiKey = this.parseEntry(record.liveApiKey);
       const plannerApiKey = this.parseEntry(record.plannerApiKey);
+      const deepseekApiKey = this.parseEntry(record.deepseekApiKey);
       const out: StoredSecrets = { version: 1 };
       if (liveApiKey) out.liveApiKey = liveApiKey;
       if (plannerApiKey) out.plannerApiKey = plannerApiKey;
+      if (deepseekApiKey) out.deepseekApiKey = deepseekApiKey;
       return out;
     } catch {
       return { version: 1 };

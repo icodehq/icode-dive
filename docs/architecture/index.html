@@ -89,7 +89,7 @@
 │  voice agent       push-to-talk audio → STT  │
 │                    → agent planner loop →    │
 │                    TTS → WebAudio            │
-│  planner / speech  MiniMax-M4, asr-1.0, TTS  │
+│  planner / speech  MiniMax / DeepSeek       │
 │  execution core    tool call → policy →      │
 │                    approve → execute →       │
 │                    observe → verify          │
@@ -117,7 +117,7 @@
   <h2>How a task runs</h2>
   <ol class="steps">
     <li><b>Start</b> — choose Agent or Realtime in Settings → Model → Voice mode, then click the Dive Bar orb or press the global listening shortcut. Agent mode calls <code>agent.start</code> and records push-to-talk audio; Realtime mode calls <code>live.start</code> and streams continuous audio with optional active-window frames.</li>
-    <li><b>Plan and respond</b> — Agent mode transcribes the utterance (<code>agent.audio.commit</code>), runs the <code>MiniMax-M4</code> planner/tool loop and synthesizes final text through MiniMax TTS. Realtime mode receives audio, frames and tool definitions in one WebSocket session and returns live transcripts, spoken/text output and tool calls.</li>
+    <li><b>Plan and respond</b> — Agent mode transcribes the utterance (<code>agent.audio.commit</code>), runs the selected planner (<code>MiniMax-M4</code> by default, or DeepSeek <code>deepseek-flash</code>) and synthesizes final text through the selected provider's TTS. Realtime mode receives audio, frames and tool definitions in one WebSocket session and returns live transcripts, spoken/text output and tool calls.</li>
     <li><b>Gate</b> — the shared policy engine allows read-only tools, requires approval for side effects, or denies/limits actions. Approvals arrive as single-use <code>confirm.response</code> events and can be answered by voice or the Confirm Pill; approval utterances never become a planner turn or model-approved action.</li>
     <li><b>Act</b> — the shared execution core verifies the active window still matches the observation and stale snapshot, runs pre-action waits and approvals, grounds the target, emits an <code>action</code> event for the Overlay AI cursor/keyboard layer, executes the tool through the desktop bridge (native bridges on Windows, macOS and Linux X11/XWayland glide the real OS cursor with eased moves) or calls the selected coding agent, and emits structured events including the final <code>tool_result</code> verdict.</li>
     <li><b>Record</b> — every event is written to the local run journal; history, replay, Copy log and JSONL export read from local data. Raw audio is not saved by default.</li>
@@ -127,7 +127,7 @@
   <ul>
     <li><b>Electron UI shell</b> — React + TypeScript renderer, main process and named preload bridges. <code>contextIsolation: true</code>, <code>nodeIntegration: false</code>; no direct tool execution. The Dive Bar and Settings switch between Agent and Realtime voice modes.</li>
     <li><b>Agent harness</b> (<code>sidecar/internal/agent</code>) — turn-based loop, conversation messages, planner calls, tool-call loop, normalized events and terminal outcomes.</li>
-    <li><b>Planner and speech</b> (<code>sidecar/internal/planner</code>, <code>internal/speech</code>) — MiniMax <code>MiniMax-M4</code> OpenAI-compatible planner, MiniMax <code>asr-1.0</code> STT (PCM16 WAV wrapping) and MiniMax TTS (24 kHz PCM).</li>
+    <li><b>Planner and speech</b> (<code>sidecar/internal/planner</code>, <code>internal/speech</code>) — shared OpenAI-compatible planner mapping with MiniMax <code>MiniMax-M4</code> (default) and DeepSeek <code>deepseek-flash</code> (experimental), MiniMax <code>asr-1.0</code> / DeepSeek ASR (PCM16 WAV wrapping) and MiniMax / DeepSeek TTS (24 kHz PCM). DeepSeek server-side tools stay disabled.</li>
     <li><b>Shared execution core</b> (<code>sidecar/internal/execution</code>) — validation, policy, approvals, target freshness, execution, verification, loop guards and structured tool results shared by Agent and Realtime loops.</li>
     <li><b>Tools and policy</b> (<code>sidecar/internal/tools</code>, <code>policy</code>) — observation, coordinate actions, URL/app launch, mode evaluation, limits and approvals.</li>
     <li><b>Optional realtime loop</b> (<code>sidecar/internal/live</code>) — session manager, Qwen-Omni-Realtime / Gemini Live / mock adapters, frame scheduler, context budget and runtime recorder.</li>
@@ -146,8 +146,8 @@
     <li>Run folders and frame reads stay inside the local data directory; frame paths are validated before reading or revealing.</li>
     <li>Content protection excludes app windows from model screenshots and screen capture.</li>
     <li>The sidecar is a child process speaking NDJSON over stdio — not a network service.</li>
-    <li>API keys (planner/STT/TTS and optional realtime) use OS secure storage; they are never written to <code>settings.json</code>, RPC or logs, and reach the sidecar only through its child environment.</li>
-    <li>Agent mode sends push-to-talk audio to STT, the transcript plus active-window context to the planner and final assistant text to TTS; Realtime mode sends microphone audio and optional active-window frames to the configured Qwen/Gemini provider. Both share policy, approvals, verification and journal.</li>
+    <li>API keys (MiniMax, DeepSeek, STT/TTS and optional realtime) use OS secure storage and are stored separately; they are never written to <code>settings.json</code>, RPC or logs, and reach the sidecar only through its child environment.</li>
+    <li>Agent mode sends push-to-talk audio to STT, the transcript plus tool results and active-window context to the selected planner, and final assistant text to its TTS provider (MiniMax by default, or experimental DeepSeek); Realtime mode sends microphone audio and optional active-window frames to the configured Qwen/Gemini provider. Both share policy, approvals, verification and journal.</li>
   </ul>
 
   <h2>Read more</h2>

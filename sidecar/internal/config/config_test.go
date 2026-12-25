@@ -40,3 +40,31 @@ func TestDefaultConfigIncludesReliabilitySettings(t *testing.T) {
 		t.Fatal("expected invalid grounding mode error")
 	}
 }
+
+func TestDefaultConfigIncludesProviderPresets(t *testing.T) {
+	cfg := Default()
+	if cfg.AgentProvider != ProviderMiniMax || cfg.SpeechProvider != "" {
+		t.Fatalf("unexpected provider defaults: agent=%q speech=%q", cfg.AgentProvider, cfg.SpeechProvider)
+	}
+	if cfg.DeepSeekBaseURL != "https://api.deepseek.com" || cfg.DeepSeekModel != "deepseek-flash" ||
+		cfg.DeepSeekReasoningEffort != "low" || !cfg.DeepSeekThinking ||
+		cfg.DeepSeekMaxTokens <= 0 || cfg.DeepSeekTimeout <= 0 ||
+		cfg.DeepSeekAPIKeyEnv != "ICODE_DIVE_DEEPSEEK_API_KEY" || cfg.DeepSeekTTSVoice != "stella" {
+		t.Fatalf("unexpected deepseek defaults: %+v", cfg)
+	}
+	agent, speech, err := ResolveProviders("", "")
+	if err != nil || agent != ProviderMiniMax || speech != ProviderMiniMax {
+		t.Fatalf("ResolveProviders defaults = %q %q %v", agent, speech, err)
+	}
+	agent, speech, err = ResolveProviders("deepseek", "")
+	if err != nil || agent != ProviderDeepSeek || speech != ProviderDeepSeek {
+		t.Fatalf("ResolveProviders deepseek = %q %q %v", agent, speech, err)
+	}
+	agent, speech, err = ResolveProviders("minimax", "deepseek")
+	if err != nil || agent != ProviderMiniMax || speech != ProviderDeepSeek {
+		t.Fatalf("ResolveProviders mixed = %q %q %v", agent, speech, err)
+	}
+	if _, _, err := ResolveProviders("kimi", ""); err == nil {
+		t.Fatal("expected unknown provider error")
+	}
+}
