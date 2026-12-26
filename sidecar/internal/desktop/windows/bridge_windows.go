@@ -9,6 +9,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,11 +59,11 @@ var (
 	procReleaseDC                  = user32.NewProc("ReleaseDC")
 	procDwmGetWindowAttribute      = dwmapi.NewProc("DwmGetWindowAttribute")
 	procCreateCompatibleDC         = gdi32.NewProc("CreateCompatibleDC")
-	procCreateCompatibleBitmap     = gdi32.NewProc("CreateCompatibleBitmap")
+	procCreateDIBSection           = gdi32.NewProc("CreateDIBSection")
+	procGdiFlush                   = gdi32.NewProc("GdiFlush")
 	procSelectObject               = gdi32.NewProc("SelectObject")
 	procPrintWindow                = user32.NewProc("PrintWindow")
 	procBitBlt                     = gdi32.NewProc("BitBlt")
-	procGetDIBits                  = gdi32.NewProc("GetDIBits")
 	procDeleteObject               = gdi32.NewProc("DeleteObject")
 	procDeleteDC                   = gdi32.NewProc("DeleteDC")
 	procOpenProcess                = kernel32.NewProc("OpenProcess")
@@ -260,6 +261,11 @@ func findFallbackWindow(ownPID uint32) (uintptr, desktop.WindowInfo, bool) {
 }
 
 func focusWindowHandle(hwnd uintptr) error {
+	// GetCurrentThreadId/AttachThreadInput and the focus calls are a real
+	// thread-affine Win32 sequence; Go may move the goroutine between OS
+	// threads at every syscall unless it is pinned.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	if visible, _, _ := procIsWindowVisible.Call(hwnd); visible == 0 {
 		return errors.New("desktop: target window is not visible")
 	}
@@ -591,6 +597,13 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 		return nil, 0, 0, errors.New("desktop: window handle is required")
 	}
 
+	// Win32 device contexts and GDI objects are thread-affine, and Go's
+	// syscall wrapper may reschedule a goroutine on to another OS thread
+	// after every call. Pin this entire GetDC -> ReleaseDC sequence so the
+	// DC is created, used and released by the same thread.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	screenDC, _, callErr := procGetDC.Call(0)
 	if screenDC == 0 {
 		return nil, 0, 0, win32CallError("desktop: GetDC failed", callErr)
@@ -603,15 +616,37 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 	}
 	defer procDeleteDC.Call(memDC)
 
-	bitmap, _, callErr := procCreateCompatibleBitmap.Call(screenDC, uintptr(width), uintptr(height))
-	if bitmap == 0 {
-		return nil, 0, 0, win32CallError("desktop: CreateCompatibleBitmap failed", callErr)
+	// Render directly into a top-down 32-bit DIB section. Reading its pixel
+	// pointer after GdiFlush avoids the compatible-bitmap/GetDIBits round trip
+	// entirely; GetDIBits returned zero scan lines on some Windows 10 systems
+	// even after the bitmap was deselected.
+	info := bitmapInfo{
+		Header: bitmapInfoHeader{
+			Size:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
+			Width:       int32(width),
+			Height:      int32(-height), // top-down DIB
+			Planes:      1,
+			BitCount:    32,
+			Compression: 0, // BI_RGB
+		},
 	}
-	defer procDeleteObject.Call(bitmap)
+	var bits unsafe.Pointer
+	dib, _, callErr := procCreateDIBSection.Call(
+		screenDC,
+		uintptr(unsafe.Pointer(&info)),
+		0, // DIB_RGB_COLORS
+		uintptr(unsafe.Pointer(&bits)),
+		0,
+		0,
+	)
+	if dib == 0 || bits == nil {
+		return nil, 0, 0, win32CallError("desktop: CreateDIBSection failed", callErr)
+	}
+	defer procDeleteObject.Call(dib)
 
-	old, _, callErr := procSelectObject.Call(memDC, bitmap)
+	old, _, callErr := procSelectObject.Call(memDC, dib)
 	if old == 0 || old == hgdiErrorHandle {
-		return nil, 0, 0, win32CallError("desktop: SelectObject bitmap failed", callErr)
+		return nil, 0, 0, win32CallError("desktop: SelectObject DIBSection failed", callErr)
 	}
 	selected := true
 	defer func() {
@@ -642,38 +677,17 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 		}
 	}
 
-	// GetDIBits requires the bitmap not to be selected into any device
-	// context. Restore the original object before reading pixels, and pass a
-	// DC compatible with the bitmap (screenDC) rather than the DC that held it.
+	if ok, _, callErr := procGdiFlush.Call(); ok == 0 {
+		return nil, 0, 0, win32CallError("desktop: GdiFlush failed", callErr)
+	}
 	restored, _, callErr := procSelectObject.Call(memDC, old)
 	if restored == 0 || restored == hgdiErrorHandle {
-		return nil, 0, 0, win32CallError("desktop: deselect bitmap before GetDIBits failed", callErr)
+		return nil, 0, 0, win32CallError("desktop: deselect DIBSection failed", callErr)
 	}
 	selected = false
 
-	info := bitmapInfo{
-		Header: bitmapInfoHeader{
-			Size:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
-			Width:       int32(width),
-			Height:      int32(-height), // top-down DIB
-			Planes:      1,
-			BitCount:    32,
-			Compression: 0, // BI_RGB
-		},
-	}
 	pixels := make([]byte, width*height*4)
-	scanLines, _, callErr := procGetDIBits.Call(
-		screenDC,
-		bitmap,
-		0,
-		uintptr(height),
-		uintptr(unsafe.Pointer(&pixels[0])),
-		uintptr(unsafe.Pointer(&info)),
-		0, // DIB_RGB_COLORS
-	)
-	if int(scanLines) != height {
-		return nil, 0, 0, win32CallError(fmt.Sprintf("desktop: GetDIBits failed (copied %d of %d scan lines)", scanLines, height), callErr)
-	}
+	copy(pixels, unsafe.Slice((*byte)(bits), len(pixels)))
 	return pixels, width, height, nil
 }
 
