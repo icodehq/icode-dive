@@ -121,6 +121,12 @@ func (s *FrameScheduler) loop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			if _, err := s.captureOnce(ctx, false, true); err != nil {
+				// Show Desktop / minimizing every window can temporarily leave
+				// no active application window. Keep polling instead of
+				// permanently degrading screen sharing.
+				if errors.Is(err, desktop.ErrNoActiveWindow) {
+					continue
+				}
 				if errors.Is(err, ErrUnsupported) {
 					s.degrade(err)
 					return

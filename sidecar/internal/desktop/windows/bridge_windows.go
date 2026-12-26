@@ -25,6 +25,7 @@ const (
 	gwHwndNext               = 2
 	srcCopy                  = 0x00CC0020
 	pwRenderFullContent      = 0x00000002
+	hgdiErrorHandle          = ^uintptr(0)
 	processQueryLimitedInfo  = 0x1000
 	defaultWaitTimeoutMs     = 3000
 	waitPollInterval         = 250 * time.Millisecond
@@ -169,10 +170,10 @@ func (b *Bridge) activeWindow(ctx context.Context) (uintptr, desktop.WindowInfo,
 	ownPID := uint32(os.Getppid())
 	foreground, _, _ := procGetForegroundWindow.Call()
 	if foreground == 0 {
-		return 0, desktop.WindowInfo{}, errors.New("desktop: no active window")
+		return 0, desktop.WindowInfo{}, desktop.ErrNoActiveWindow
 	}
 	if isShellWindowClass(windowClassName(foreground)) {
-		return 0, desktop.WindowInfo{}, errors.New("desktop: foreground window is a shell window")
+		return 0, desktop.WindowInfo{}, fmt.Errorf("%w: foreground window is a shell window", desktop.ErrNoActiveWindow)
 	}
 	info, err := windowInfoFromHandle(foreground)
 	if err == nil && !isWindowCloaked(foreground) && (ownPID == 0 || info.ProcessID != ownPID) {
@@ -193,7 +194,7 @@ func (b *Bridge) activeWindow(ctx context.Context) (uintptr, desktop.WindowInfo,
 		}
 		return fallback, fallbackInfo, nil
 	}
-	return 0, desktop.WindowInfo{}, foregroundErr
+	return 0, desktop.WindowInfo{}, fmt.Errorf("%w: %v", desktop.ErrNoActiveWindow, foregroundErr)
 }
 
 func isShellWindowClass(className string) bool {
@@ -590,34 +591,42 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 		return nil, 0, 0, errors.New("desktop: window handle is required")
 	}
 
-	screenDC, _, _ := procGetDC.Call(0)
+	screenDC, _, callErr := procGetDC.Call(0)
 	if screenDC == 0 {
-		return nil, 0, 0, errors.New("desktop: GetDC failed")
+		return nil, 0, 0, win32CallError("desktop: GetDC failed", callErr)
 	}
 	defer procReleaseDC.Call(0, screenDC)
 
-	memDC, _, _ := procCreateCompatibleDC.Call(screenDC)
+	memDC, _, callErr := procCreateCompatibleDC.Call(screenDC)
 	if memDC == 0 {
-		return nil, 0, 0, errors.New("desktop: CreateCompatibleDC failed")
+		return nil, 0, 0, win32CallError("desktop: CreateCompatibleDC failed", callErr)
 	}
 	defer procDeleteDC.Call(memDC)
 
-	bitmap, _, _ := procCreateCompatibleBitmap.Call(screenDC, uintptr(width), uintptr(height))
+	bitmap, _, callErr := procCreateCompatibleBitmap.Call(screenDC, uintptr(width), uintptr(height))
 	if bitmap == 0 {
-		return nil, 0, 0, errors.New("desktop: CreateCompatibleBitmap failed")
+		return nil, 0, 0, win32CallError("desktop: CreateCompatibleBitmap failed", callErr)
 	}
 	defer procDeleteObject.Call(bitmap)
 
-	old, _, _ := procSelectObject.Call(memDC, bitmap)
-	defer procSelectObject.Call(memDC, old)
+	old, _, callErr := procSelectObject.Call(memDC, bitmap)
+	if old == 0 || old == hgdiErrorHandle {
+		return nil, 0, 0, win32CallError("desktop: SelectObject bitmap failed", callErr)
+	}
+	selected := true
+	defer func() {
+		if selected {
+			procSelectObject.Call(memDC, old)
+		}
+	}()
 
 	if usePrintWindow {
-		ok, _, _ := procPrintWindow.Call(hwnd, memDC, pwRenderFullContent)
+		ok, _, callErr := procPrintWindow.Call(hwnd, memDC, pwRenderFullContent)
 		if ok == 0 {
-			return nil, 0, 0, errors.New("desktop: PrintWindow failed")
+			return nil, 0, 0, win32CallError("desktop: PrintWindow failed", callErr)
 		}
 	} else {
-		ok, _, _ := procBitBlt.Call(
+		ok, _, callErr := procBitBlt.Call(
 			memDC,
 			0,
 			0,
@@ -629,9 +638,18 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 			srcCopy,
 		)
 		if ok == 0 {
-			return nil, 0, 0, errors.New("desktop: BitBlt failed")
+			return nil, 0, 0, win32CallError("desktop: BitBlt failed", callErr)
 		}
 	}
+
+	// GetDIBits requires the bitmap not to be selected into any device
+	// context. Restore the original object before reading pixels, and pass a
+	// DC compatible with the bitmap (screenDC) rather than the DC that held it.
+	restored, _, callErr := procSelectObject.Call(memDC, old)
+	if restored == 0 || restored == hgdiErrorHandle {
+		return nil, 0, 0, win32CallError("desktop: deselect bitmap before GetDIBits failed", callErr)
+	}
+	selected = false
 
 	info := bitmapInfo{
 		Header: bitmapInfoHeader{
@@ -644,8 +662,8 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 		},
 	}
 	pixels := make([]byte, width*height*4)
-	scanLines, _, _ := procGetDIBits.Call(
-		memDC,
+	scanLines, _, callErr := procGetDIBits.Call(
+		screenDC,
 		bitmap,
 		0,
 		uintptr(height),
@@ -653,10 +671,23 @@ func captureWindowPixels(hwnd uintptr, rect desktop.Rect, usePrintWindow bool) (
 		uintptr(unsafe.Pointer(&info)),
 		0, // DIB_RGB_COLORS
 	)
-	if scanLines == 0 {
-		return nil, 0, 0, errors.New("desktop: GetDIBits failed")
+	if int(scanLines) != height {
+		return nil, 0, 0, win32CallError(fmt.Sprintf("desktop: GetDIBits failed (copied %d of %d scan lines)", scanLines, height), callErr)
 	}
 	return pixels, width, height, nil
+}
+
+// win32CallError formats a failed Win32 call with its last-error code when the
+// syscall layer reported one. Successful calls may leave a stale error, so
+// callers only use this on failure paths.
+func win32CallError(prefix string, err error) error {
+	if errno, ok := err.(syscall.Errno); ok && errno == 0 {
+		err = nil
+	}
+	if err == nil {
+		return errors.New(prefix)
+	}
+	return fmt.Errorf("%s: %w", prefix, err)
 }
 
 // hasCaptureContent reports whether a BGRA buffer has any non-black pixel.
