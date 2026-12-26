@@ -129,10 +129,11 @@ type Executor struct {
 	clarificationPrompted bool
 	userTurns             atomic.Uint64
 
-	loopTurn       uint64
-	noChangeBySig  map[string]int
-	noChangeOrder  []string
-	malformedCalls int
+	loopTurn             uint64
+	noChangeBySig        map[string]int
+	noChangeOrder        []string
+	malformedCalls       int
+	lastSideEffectFailed bool
 }
 
 // NewExecutor builds a shared tool executor for one session.
@@ -296,6 +297,8 @@ func (e *Executor) Execute(ctx context.Context, req Request) tools.ToolResult {
 			reason += " (malformed tool-call limit reached)"
 		}
 		result = rejectedResult(reason)
+	} else if call.Name == "done" && e.lastSideEffectFailed {
+		result = rejectedResult("done rejected: the last side-effect action did not succeed; observe the current state, retry, or call fail with the reason")
 	} else if reason := e.loopGuardReason(call); reason != "" {
 		result = rejectedResult(reason)
 	} else {
@@ -306,6 +309,10 @@ func (e *Executor) Execute(ctx context.Context, req Request) tools.ToolResult {
 		} else {
 			e.recordActionResult(call, result)
 		}
+	}
+
+	if call.Name != "done" && policy.IsSideEffect(call.Name) {
+		e.noteSideEffectOutcome(result)
 	}
 
 	if result.OK && call.Name == "ask_clarification" && result.Question != "" {
@@ -833,6 +840,23 @@ func (e *Executor) syncLoopGuardTurn() {
 	e.loopTurn = turns
 	e.noChangeBySig = nil
 	e.noChangeOrder = nil
+	e.lastSideEffectFailed = false
+}
+
+// noteSideEffectOutcome records whether the latest side-effect action failed or
+// was contradicted by verification. The next done call is rejected until a
+// later side-effect action succeeds, preventing a model from claiming success
+// immediately after failed or visibly ineffective actions.
+func (e *Executor) noteSideEffectOutcome(result tools.ToolResult) {
+	if !result.OK {
+		e.lastSideEffectFailed = true
+		return
+	}
+	if result.Verdict != nil && result.Verdict.Kind == verify.VerdictContradicted {
+		e.lastSideEffectFailed = true
+		return
+	}
+	e.lastSideEffectFailed = false
 }
 
 func (e *Executor) loopGuardReason(call model.ToolCall) string {
