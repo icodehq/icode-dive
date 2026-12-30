@@ -73,6 +73,12 @@ func TestSensitivePressAlwaysRequiresApproval(t *testing.T) {
 		`{"keys":["win","r"]}`,
 		`{"keys":["ALT","F4"]}`,
 		`{"keys":["control","shift","escape"]}`,
+		// Aliases accepted by the platform key tables for the same keys.
+		`{"keys":["super","r"]}`,
+		`{"keys":["meta","r"]}`,
+		`{"keys":["cmd","q"]}`,
+		`{"keys":["command","q"]}`,
+		`{"keys":["option","f4"]}`,
 	}
 	for _, input := range sensitive {
 		d := engine.Evaluate(Request{ToolName: "press", Input: json.RawMessage(input)})
@@ -144,6 +150,9 @@ func TestDestructiveRiskRequiresApprovalInAutoMode(t *testing.T) {
 		{"type", `{"text":"Remove-Item C:\\demo -Recurse"}`},
 		{"press", `{"keys":["delete"]}`},
 		{"press", `{"keys":["ctrl","enter"]}`},
+		{"press", `{"keys":["del"]}`},
+		{"press", `{"keys":["back"]}`},
+		{"press", `{"keys":["ctrl","return"]}`},
 		{"click", `{"target":{"query":"Delete account"},"expected_effect":"The account is deleted."}`},
 		{"click", `{"target":{"query":"Submit order"},"expected_effect":"Order submitted"}`},
 	}
