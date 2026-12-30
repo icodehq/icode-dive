@@ -23,7 +23,6 @@ import (
 const (
 	dwmwaExtendedFrameBounds = 9
 	dwmwaCloaked             = 14
-	gwHwndNext               = 2
 	srcCopy                  = 0x00CC0020
 	pwRenderFullContent      = 0x00000002
 	hgdiErrorHandle          = ^uintptr(0)
@@ -40,8 +39,7 @@ var (
 
 	procGetForegroundWindow        = user32.NewProc("GetForegroundWindow")
 	procGetCursorPos               = user32.NewProc("GetCursorPos")
-	procGetTopWindow               = user32.NewProc("GetTopWindow")
-	procGetWindow                  = user32.NewProc("GetWindow")
+	procEnumWindows                = user32.NewProc("EnumWindows")
 	procGetClassNameW              = user32.NewProc("GetClassNameW")
 	procSetForegroundWindow        = user32.NewProc("SetForegroundWindow")
 	procBringWindowToTop           = user32.NewProc("BringWindowToTop")
@@ -168,7 +166,7 @@ func (b *Bridge) activeWindow(ctx context.Context) (uintptr, desktop.WindowInfo,
 	if err := ctx.Err(); err != nil {
 		return 0, desktop.WindowInfo{}, err
 	}
-	ownPID := uint32(os.Getppid())
+	ownPID := ownProcessID()
 	foreground, _, _ := procGetForegroundWindow.Call()
 	if foreground == 0 {
 		return 0, desktop.WindowInfo{}, desktop.ErrNoActiveWindow
@@ -198,16 +196,38 @@ func (b *Bridge) activeWindow(ctx context.Context) (uintptr, desktop.WindowInfo,
 	return 0, desktop.WindowInfo{}, fmt.Errorf("%w: %v", desktop.ErrNoActiveWindow, foregroundErr)
 }
 
-func isShellWindowClass(className string) bool {
-	switch strings.ToLower(strings.TrimSpace(className)) {
-	case "shell_traywnd", "shell_secondarytraywnd", "progman", "workerw",
-		"tasklistthumbnailwnd", "tasklistoverlaywnd", "foregroundstaging",
-		"taskswitcherwnd", "taskswitcheroverlaywnd", "multitaskingviewframe",
-		"xamlexplorerhostislandwindow", "#32771":
-		return true
-	default:
-		return false
+var (
+	enumWindowsMu       sync.Mutex
+	enumWindowsHandles  []uintptr
+	enumWindowsCallback = syscall.NewCallback(enumWindowsProc)
+)
+
+func enumWindowsProc(hwnd, _ uintptr) uintptr {
+	if hwnd != 0 {
+		enumWindowsHandles = append(enumWindowsHandles, hwnd)
 	}
+	return 1
+}
+
+// enumTopLevelWindowHandles snapshots all top-level window handles in Z-order
+// via EnumWindows. Unlike walking GetTopWindow/GetWindow(GW_HWNDNEXT),
+// EnumWindows builds the full handle list atomically in the kernel and does
+// not abort early across Windows 11 Z-order bands or transient windows.
+func enumTopLevelWindowHandles() []uintptr {
+	enumWindowsMu.Lock()
+	defer enumWindowsMu.Unlock()
+	enumWindowsHandles = make([]uintptr, 0, 64)
+	procEnumWindows.Call(enumWindowsCallback, 0)
+	out := enumWindowsHandles
+	enumWindowsHandles = nil
+	return out
+}
+
+func ownProcessID() uint32 {
+	if ppid := os.Getppid(); ppid > 0 {
+		return uint32(ppid)
+	}
+	return 0
 }
 
 func windowClassName(hwnd uintptr) string {
@@ -236,28 +256,23 @@ func isWindowCloaked(hwnd uintptr) bool {
 
 func usableFallbackWindow(hwnd uintptr, ownPID uint32) (desktop.WindowInfo, bool) {
 	info, err := windowInfoFromHandle(hwnd)
-	if err != nil || isWindowCloaked(hwnd) || isShellWindowClass(windowClassName(hwnd)) {
+	if err != nil {
 		return desktop.WindowInfo{}, false
 	}
-	if ownPID != 0 && info.ProcessID == ownPID {
-		return desktop.WindowInfo{}, false
-	}
-	if strings.TrimSpace(info.Title) == "" || info.Rect.Width < 160 || info.Rect.Height < 90 {
+	if !isUsableApplicationWindow(info, windowClassName(hwnd), isWindowCloaked(hwnd), ownPID) {
 		return desktop.WindowInfo{}, false
 	}
 	return info, true
 }
 
 func findFallbackWindow(ownPID uint32) (uintptr, desktop.WindowInfo, bool) {
-	hwnd, _, _ := procGetTopWindow.Call(0)
-	for hwnd != 0 {
-		next, _, _ := procGetWindow.Call(hwnd, gwHwndNext)
-		if info, ok := usableFallbackWindow(hwnd, ownPID); ok {
-			return hwnd, info, true
-		}
-		hwnd = next
+	handles, infos := collectUsableWindows(enumTopLevelWindowHandles(), 1, func(hwnd uintptr) (desktop.WindowInfo, bool) {
+		return usableFallbackWindow(hwnd, ownPID)
+	})
+	if len(handles) == 0 {
+		return 0, desktop.WindowInfo{}, false
 	}
-	return 0, desktop.WindowInfo{}, false
+	return handles[0], infos[0], true
 }
 
 func focusWindowHandle(hwnd uintptr) error {
@@ -507,7 +522,7 @@ func windowRect(hwnd uintptr) (winRect, error) {
 		uintptr(unsafe.Pointer(&rect)),
 		uintptr(unsafe.Sizeof(rect)),
 	)
-	if result == 0 {
+	if result == 0 && rect.Right > rect.Left && rect.Bottom > rect.Top {
 		return rect, nil
 	}
 	ok, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rect)))
@@ -721,16 +736,10 @@ func (b *Bridge) ListWindows(ctx context.Context) ([]desktop.WindowInfo, error) 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	ownPID := uint32(os.Getppid())
-	out := make([]desktop.WindowInfo, 0, 16)
-	hwnd, _, _ := procGetTopWindow.Call(0)
-	for hwnd != 0 && len(out) < 50 {
-		next, _, _ := procGetWindow.Call(hwnd, gwHwndNext)
-		if info, ok := usableFallbackWindow(hwnd, ownPID); ok {
-			out = append(out, info)
-		}
-		hwnd = next
-	}
+	ownPID := ownProcessID()
+	_, out := collectUsableWindows(enumTopLevelWindowHandles(), maxListedWindows, func(hwnd uintptr) (desktop.WindowInfo, bool) {
+		return usableFallbackWindow(hwnd, ownPID)
+	})
 	return out, nil
 }
 
