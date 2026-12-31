@@ -78,7 +78,13 @@ The design is documented in [README.md](README.md#security-and-trust-boundaries)
   accessibility handle crosses the RPC boundary.
 - **Side-effect tools pass through policy.** Dry-run / review / auto modes, per-action
   limits, rate limits, loop guards and single-use time-bounded approvals are enforced
-  in the sidecar, not by prompt instructions.
+  in the sidecar, not by prompt instructions. Press-key names are canonicalised against
+  the platform key tables (`control`/`ctrl`, `escape`/`esc`, `return`/`enter`,
+  `option`/`alt`, `cmd`/`command`/`super`/`meta`/`win`, `back`/`backspace`,
+  `del`/`delete`) before approval classification, so aliases accepted by the
+  platform bridges cannot bypass the approval gate. Because `cmd`/`command` share
+  the physical Win key on macOS, Cmd chords follow the same approval rule as Win
+  chords in `auto` mode.
 - **Approvals are single-use and time-bounded.** A reply cannot approve a different
   action or replay an earlier approval.
 - **Keys use OS secure storage.** DPAPI on Windows, Keychain on macOS, OS keyring on

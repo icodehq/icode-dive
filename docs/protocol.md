@@ -191,7 +191,11 @@ content-protected.
 A side-effect action in `review` mode raises an `approval_request` event with a
 request ID and readable action summary. The client answers with `confirm.response`
 once; the sidecar enforces single-use IDs and a timeout. In `auto` mode policy
-limits and loop guards still apply. In `dry-run` mode side-effect tools are
+limits and loop guards still apply. In `auto` mode, sensitive and destructive key
+chords are classified after canonicalising press-key aliases accepted by the
+platform bridges (for example `control`/`ctrl`, `cmd`/`win`, `del`/`delete`,
+`back`/`backspace`), so spelling the same key differently cannot bypass
+approval. In `dry-run` mode side-effect tools are
 blocked or planned without execution.
 
 During a live session, while an approval is pending the sidecar tells the
