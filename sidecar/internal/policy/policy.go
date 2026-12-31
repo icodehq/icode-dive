@@ -244,11 +244,16 @@ func destructiveReason(toolName string, input json.RawMessage) string {
 			Keys []string `json:"keys"`
 		}
 		if json.Unmarshal(input, &parsed) == nil {
-			joined := strings.ToLower(strings.Join(parsed.Keys, "+"))
-			if strings.Contains(joined, "delete") || strings.Contains(joined, "backspace") {
+			pressed := make(map[string]bool, len(parsed.Keys))
+			for _, key := range parsed.Keys {
+				if normalized := normalizePressKey(key); normalized != "" {
+					pressed[normalized] = true
+				}
+			}
+			if pressed["delete"] || pressed["backspace"] {
 				return "destructive action: delete/backspace requires confirmation"
 			}
-			if strings.Contains(joined, "ctrl") && strings.Contains(joined, "enter") {
+			if pressed["ctrl"] && pressed["enter"] {
 				return "destructive action: Ctrl+Enter requires confirmation"
 			}
 		}
@@ -327,16 +332,7 @@ func sensitiveReason(toolName string, input json.RawMessage) string {
 	}
 	pressed := make(map[string]bool, len(parsed.Keys))
 	for _, key := range parsed.Keys {
-		normalized := strings.ToLower(strings.TrimSpace(key))
-		switch normalized {
-		case "control":
-			normalized = "ctrl"
-		case "escape":
-			normalized = "esc"
-		case "return":
-			normalized = "enter"
-		}
-		if normalized != "" {
+		if normalized := normalizePressKey(key); normalized != "" {
 			pressed[normalized] = true
 		}
 	}
@@ -349,5 +345,29 @@ func sensitiveReason(toolName string, input json.RawMessage) string {
 		return "sensitive action: Ctrl+Shift+Esc requires confirmation"
 	default:
 		return ""
+	}
+}
+
+// normalizePressKey maps the key-name aliases accepted by the platform
+// bridges (Windows, Linux and macOS key tables) to one canonical name, so
+// policy checks cannot be bypassed by spelling the same key differently.
+func normalizePressKey(key string) string {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "control":
+		return "ctrl"
+	case "escape":
+		return "esc"
+	case "return":
+		return "enter"
+	case "option":
+		return "alt"
+	case "cmd", "command", "super", "meta":
+		return "win"
+	case "back":
+		return "backspace"
+	case "del":
+		return "delete"
+	default:
+		return strings.ToLower(strings.TrimSpace(key))
 	}
 }

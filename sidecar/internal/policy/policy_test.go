@@ -73,6 +73,12 @@ func TestSensitivePressAlwaysRequiresApproval(t *testing.T) {
 		`{"keys":["win","r"]}`,
 		`{"keys":["ALT","F4"]}`,
 		`{"keys":["control","shift","escape"]}`,
+		// Aliases accepted by the platform key tables for the same keys.
+		`{"keys":["super","r"]}`,
+		`{"keys":["meta","r"]}`,
+		`{"keys":["cmd","q"]}`,
+		`{"keys":["command","q"]}`,
+		`{"keys":["option","f4"]}`,
 	}
 	for _, input := range sensitive {
 		d := engine.Evaluate(Request{ToolName: "press", Input: json.RawMessage(input)})
@@ -90,6 +96,77 @@ func TestSensitivePressAlwaysRequiresApproval(t *testing.T) {
 		d := engine.Evaluate(Request{ToolName: "press", Input: json.RawMessage(input)})
 		if d.Kind != Allow {
 			t.Errorf("input %s: decision = %+v, want allow", input, d)
+		}
+	}
+}
+
+func TestNormalizePressKeyAliases(t *testing.T) {
+	cases := map[string]string{
+		"ctrl": "ctrl", "control": "ctrl", " Ctrl ": "ctrl",
+		"esc": "esc", "escape": "esc",
+		"enter": "enter", "return": "enter",
+		"alt": "alt", "option": "alt",
+		"win": "win", "lwin": "lwin", "rwin": "rwin",
+		"super": "win", "meta": "win", "cmd": "win", "command": "win",
+		"backspace": "backspace", "back": "backspace",
+		"delete": "delete", "del": "delete",
+		"f4": "f4", "shift": "shift", "": "",
+	}
+	for input, want := range cases {
+		if got := normalizePressKey(input); got != want {
+			t.Errorf("normalizePressKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestPressKeyAliasesMatchApprovalPolicy(t *testing.T) {
+	engine := New(Config{Mode: ModeAuto})
+	sensitive := []string{
+		`{"keys":["win","r"]}`,
+		`{"keys":["lwin","r"]}`,
+		`{"keys":["rwin","r"]}`,
+		`{"keys":["super","r"]}`,
+		`{"keys":["meta","r"]}`,
+		`{"keys":["cmd","q"]}`,
+		`{"keys":["command","q"]}`,
+		`{"keys":["CMD","Q"]}`,
+		`{"keys":[" cmd "," c "]}`, // cmd shares the Win key on macOS
+		`{"keys":["alt","f4"]}`,
+		`{"keys":["option","f4"]}`,
+		`{"keys":["ctrl","shift","esc"]}`,
+		`{"keys":["control","shift","escape"]}`,
+	}
+	for _, input := range sensitive {
+		d := engine.Evaluate(Request{ToolName: "press", Input: json.RawMessage(input)})
+		if d.Kind != RequireApproval || !strings.Contains(d.Reason, "requires confirmation") {
+			t.Errorf("sensitive input %s: decision = %+v", input, d)
+		}
+	}
+
+	destructive := []string{
+		`{"keys":["delete"]}`,
+		`{"keys":["del"]}`,
+		`{"keys":["backspace"]}`,
+		`{"keys":["back"]}`,
+		`{"keys":["ctrl","enter"]}`,
+		`{"keys":["control","return"]}`,
+	}
+	for _, input := range destructive {
+		d := engine.Evaluate(Request{ToolName: "press", Input: json.RawMessage(input)})
+		if d.Kind != RequireApproval || d.Risk != RiskDestructive {
+			t.Errorf("destructive input %s: decision = %+v", input, d)
+		}
+	}
+
+	safe := []string{
+		`{"keys":["ctrl","c"]}`,
+		`{"keys":["enter"]}`,
+		`{"keys":["shift","home"]}`,
+	}
+	for _, input := range safe {
+		d := engine.Evaluate(Request{ToolName: "press", Input: json.RawMessage(input)})
+		if d.Kind != Allow {
+			t.Errorf("safe input %s: decision = %+v, want allow", input, d)
 		}
 	}
 }
@@ -144,6 +221,9 @@ func TestDestructiveRiskRequiresApprovalInAutoMode(t *testing.T) {
 		{"type", `{"text":"Remove-Item C:\\demo -Recurse"}`},
 		{"press", `{"keys":["delete"]}`},
 		{"press", `{"keys":["ctrl","enter"]}`},
+		{"press", `{"keys":["del"]}`},
+		{"press", `{"keys":["back"]}`},
+		{"press", `{"keys":["ctrl","return"]}`},
 		{"click", `{"target":{"query":"Delete account"},"expected_effect":"The account is deleted."}`},
 		{"click", `{"target":{"query":"Submit order"},"expected_effect":"Order submitted"}`},
 	}
