@@ -704,7 +704,7 @@ Guides and dated comparisons: [Why iCode Dive is a harness](https://icodehq.gith
 
 ## Contributors
 
-[![Contributors](https://contrib.rocks/image?repo=icodehq/icode-dive&v=2)](https://github.com/icodehq/icode-dive/graphs/contributors)
+[![Contributors](assets/contributors.svg)](https://github.com/icodehq/icode-dive/graphs/contributors)
 
 Thanks to everyone who contributed code, docs, reviews, and issue reports.
 

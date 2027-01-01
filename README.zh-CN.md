@@ -703,7 +703,7 @@ npm run build
 
 ## 贡献者
 
-[![Contributors](https://contrib.rocks/image?repo=icodehq/icode-dive&v=2)](https://github.com/icodehq/icode-dive/graphs/contributors)
+[![Contributors](assets/contributors.svg)](https://github.com/icodehq/icode-dive/graphs/contributors)
 
 感谢所有贡献代码、文档、审查和问题反馈的人。
 
