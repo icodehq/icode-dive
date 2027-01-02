@@ -42,12 +42,26 @@ func WriteRunMeta(runDir string, meta RunMeta) error {
 		return err
 	}
 	data = append(data, '\n')
-	temp := filepath.Join(runDir, ".run.json.tmp")
-	if err := os.WriteFile(temp, data, 0o644); err != nil {
+	// A unique temp file per call: concurrent writers for the same run must
+	// not overwrite each other's temp file before the rename.
+	tempFile, err := os.CreateTemp(runDir, ".run.json-*.tmp")
+	if err != nil {
+		return err
+	}
+	temp := tempFile.Name()
+	defer os.Remove(temp)
+	if err := tempFile.Chmod(0o644); err != nil {
+		_ = tempFile.Close()
+		return err
+	}
+	if _, err := tempFile.Write(data); err != nil {
+		_ = tempFile.Close()
+		return err
+	}
+	if err := tempFile.Close(); err != nil {
 		return err
 	}
 	if err := os.Rename(temp, filepath.Join(runDir, "run.json")); err != nil {
-		_ = os.Remove(temp)
 		return err
 	}
 	return nil

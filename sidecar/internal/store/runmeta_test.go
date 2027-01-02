@@ -2,8 +2,10 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -125,5 +127,41 @@ func TestClearRunsSkipsKeptRuns(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(runsDir, "run_done")); !os.IsNotExist(err) {
 		t.Fatalf("run_done should be removed, err=%v", err)
+	}
+}
+
+func TestWriteRunMetaConcurrentSameRun(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "run_concurrent")
+	const writers = 16
+	var wg sync.WaitGroup
+	errs := make(chan error, writers)
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			meta := RunMeta{RunID: "run_concurrent", Summary: fmt.Sprintf("writer %d", i)}
+			if err := WriteRunMeta(dir, meta); err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent WriteRunMeta: %v", err)
+	}
+	meta, err := ReadRunMeta(dir)
+	if err != nil {
+		t.Fatalf("ReadRunMeta after concurrent writes: %v", err)
+	}
+	if meta.RunID != "run_concurrent" {
+		t.Fatalf("meta = %+v", meta)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "run.json" {
+		t.Fatalf("leftover files in run dir: %v", entries)
 	}
 }
